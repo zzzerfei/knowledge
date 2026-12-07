@@ -663,7 +663,11 @@ export default function ObservabilityPage() {
           ) : null}
           {trace.meta ? (
             <Space size={[8, 6]} wrap style={{ marginBottom: 10 }}>
-              <Tag>{INTENT_LABEL[trace.meta.intent] ?? trace.meta.intent}</Tag>
+              <Tag>
+                {trace.meta.intent
+                  ? (INTENT_LABEL[trace.meta.intent] ?? trace.meta.intent)
+                  : "—"}
+              </Tag>
               <Tag
                 color={
                   trace.meta.gradeOk

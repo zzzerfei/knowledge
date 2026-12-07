@@ -302,3 +302,208 @@ export interface PermissionNode {
   permissionType: number
   children?: PermissionNode[]
 }
+
+export interface LibraryItem {
+  id: string
+  name: string
+  description?: string | null
+  ownerId?: string | null
+  teamId?: string | null
+  isPublic: boolean
+  chunkStrategy: 'fixed' | 'heading'
+  chunkSize: number
+  chunkOverlap: number
+  retrievalTopK: number
+  retrievalMinScore: number
+  rerankEnabled: boolean
+  rebuildStatus: 'idle' | 'running' | 'done' | 'failed' | string
+  lastRebuiltAt?: string | null
+  documentCount: number
+  canManage: boolean
+  needRebuild?: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ObservabilityVerdict {
+  level: 'ok' | 'warn' | 'bad' | string
+  title: string
+  detail: string
+}
+
+export interface ObservabilityTask {
+  id: string
+  documentId: string | null
+  title: string | null
+  stage: string
+  status: string
+  detail: string | null
+  error: string | null
+  latencyMs: number
+  createdAt: string
+}
+
+export interface ObservabilityGap {
+  question: string
+  count: number
+  lastAt: string
+  maxRetrieved: number
+  refused: boolean
+  lastTraceId: string | null
+  kind: 'empty' | 'mismatch' | 'refused'
+  suggestion: string
+}
+
+export interface AiTrendItem {
+  day: string
+  calls: number
+  tokens: number
+  failed: number
+  avgLatencyMs: number
+}
+
+export interface ObservabilityOverview {
+  generatedAt: string
+  verdicts: ObservabilityVerdict[]
+  services: {
+    postgres: boolean
+    elasticsearch: boolean
+    neo4j: boolean
+    rabbitmq: boolean
+  }
+  documents: {
+    total: number
+    byStatus: Record<string, number>
+    published: number
+  }
+  index: {
+    chunks: number | null
+    chunkDocuments: number | null
+    searchDocuments: number | null
+    consistency: {
+      inSync: boolean
+      missing: string[]
+      orphan: string[]
+    }
+  }
+  graph: {
+    nodes: number | null
+    relationships: number | null
+    labels: Record<string, number>
+  }
+  queues: Array<{
+    queue: string
+    ready: number
+    unacked?: number
+    consumers: number
+    source?: string
+  }>
+  queueSource: string | null
+  tasks: {
+    last24h: { success: number; failed: number }
+    failedRecent: ObservabilityTask[]
+  }
+  ai: {
+    today: {
+      calls: number
+      tokens: number | null
+      avgLatencyMs: number | null
+    }
+    scenes: Array<{
+      scene: string
+      calls: number
+      tokens: number
+      avgLatencyMs: number
+    }>
+  }
+}
+
+export interface ObservabilityQuality {
+  days: number
+  turns: number
+  hitRate: number | null
+  refusalRate: number | null
+  rewriteRate: number | null
+  webRate: number | null
+  invalidCitationRate: number | null
+  context: {
+    turns: number
+    degradedTurns: number
+    degradedRate: number | null
+    avgTokens: number
+  }
+  compression: { avgSavedTokens: number }
+  retrievalCache: {
+    hits: number
+    misses: number
+    hitRate: number | null
+  }
+  avgCitations: number
+  calls: number
+  avgTokens: number
+  avgLatencyMs: number
+  p95LatencyMs: number | null
+  downRate: number | null
+  feedback: { up: number; down: number }
+  recentNegative: Array<{
+    question: string
+    reason: string | null
+    createdAt: string
+  }>
+  verdicts: ObservabilityVerdict[]
+}
+
+export interface ObservabilityTraceMeta {
+  intent?: string | null
+  gradeOk?: boolean | null
+  refused?: boolean | null
+  retrieved?: number | null
+  rewriteCount?: number | null
+  invalidCitations?: number | null
+  graphUsed?: boolean | null
+  webUsed?: boolean | null
+  citations?: number | null
+  hitTitles: string[]
+  retrieves?: Array<{
+    query: string
+    retried: boolean
+    hits: number
+    gradeOk: boolean
+  }> | null
+}
+
+export interface ObservabilityTrace {
+  traceId: string
+  endedAt: string | null
+  sessionId: string | null
+  question: string | null
+  answer: string | null
+  meta: ObservabilityTraceMeta | null
+  feedback: { rating: number; reason: string | null } | null
+  diagnosis: {
+    level: 'good' | 'warn' | 'bad'
+    summary: string
+    issues: string[]
+    actions: string[]
+    needsAction: 'none' | 'optional' | 'required'
+  } | null
+  totalMs: number | null
+  prepMs: number | null
+  spans: Array<{
+    name: string
+    latencyMs: number
+    ok: boolean
+    detail: string | null
+  }>
+  calls: Array<{
+    scene: string
+    model: string
+    promptTokens: number
+    llmCalls: number | null
+    promptTokensPeak: number | null
+    completionTokens: number
+    latencyMs: number
+    ok: boolean
+  }>
+  verdicts: ObservabilityVerdict[]
+}

@@ -1,5 +1,6 @@
 import { del, get, patch, post, put, request } from './client'
 import type {
+  AiTrendItem,
   CategoryNode,
   ChatMessage,
   ChatResult,
@@ -8,7 +9,13 @@ import type {
   CommentItem,
   DocumentItem,
   DocumentVersion,
+  LibraryItem,
   NotificationItem,
+  ObservabilityGap,
+  ObservabilityOverview,
+  ObservabilityQuality,
+  ObservabilityTask,
+  ObservabilityTrace,
   ShareDocument,
   ShareLink,
   SharePreview,
@@ -92,6 +99,21 @@ export const documentApi = {
     post<DocumentItem>(`/documents/${id}/versions/${versionId}/restore`),
 }
 
+export const libraryApi = {
+  list: () => get<LibraryItem[]>('/libraries'),
+  get: (id: string) => get<LibraryItem>(`/libraries/${id}`),
+  create: (body: Record<string, unknown>) =>
+    post<LibraryItem>('/libraries', body),
+  update: (id: string, body: Record<string, unknown>) =>
+    patch<LibraryItem>(`/libraries/${id}`, body),
+  remove: (id: string) =>
+    del<{ id: string; deleted: boolean; documents: number }>(`/libraries/${id}`),
+  reindex: (id: string) =>
+    post<{ libraryId: string; documents: number; status: string }>(
+      `/libraries/${id}/reindex`,
+    ),
+}
+
 export const categoryApi = {
   tree: () => get<CategoryNode[]>('/categories/tree'),
   create: (body: { name: string; parentId?: string; sort?: number; description?: string }) =>
@@ -160,6 +182,47 @@ export const graphApi = {
     return get<GraphNode[]>(`/graph/nodes?${params}`)
   },
   edges: (limit = 120) => get<GraphEdge[]>(`/graph/edges?limit=${limit}`),
+}
+
+export const observabilityApi = {
+  overview: () =>
+    get<ObservabilityOverview>('/admin/observability/overview'),
+  libraries: () =>
+    get<{ generatedAt: string; libraries: unknown[] }>(
+      '/admin/observability/libraries',
+    ),
+  tasks: (query?: { status?: string; stage?: string; limit?: number }) => {
+    const params = new URLSearchParams()
+    if (query?.status) params.set('status', query.status)
+    if (query?.stage) params.set('stage', query.stage)
+    if (query?.limit) params.set('limit', String(query.limit))
+    const qs = params.toString()
+    return get<ObservabilityTask[]>(
+      `/admin/observability/tasks${qs ? `?${qs}` : ''}`,
+    )
+  },
+  lastTrace: () =>
+    get<ObservabilityTrace | null>('/admin/observability/last-trace'),
+  trace: (traceId: string) =>
+    get<ObservabilityTrace | null>(
+      `/admin/observability/trace/${encodeURIComponent(traceId)}`,
+    ),
+  quality: (days = 7) =>
+    get<ObservabilityQuality | null>(
+      `/admin/observability/quality?days=${days}`,
+    ),
+  gaps: (days = 7) =>
+    get<ObservabilityGap[]>(`/admin/observability/gaps?days=${days}`),
+  aiTrend: (days = 7) =>
+    get<AiTrendItem[]>(`/admin/observability/ai-trend?days=${days}`),
+  reindex: (
+    documentIds: string[],
+    stage: 'rag' | 'search' | 'kg' | 'all' = 'all',
+  ) =>
+    post<{ triggered: number; stage: string }>(
+      '/admin/observability/reindex',
+      { documentIds, stage },
+    ),
 }
 
 export const userApi = {

@@ -21,3 +21,6 @@ server/tmp.md
 
 # local-only compose overrides (host ports, dev credentials)
 server/docker-compose.override.yml
+
+# CanvasAgents local canvas state (not source)
+.canvasagents/

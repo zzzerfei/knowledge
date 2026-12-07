@@ -18,6 +18,14 @@
 - **文件解析**：PDF / Word / PPT / Excel / 图片经 MinerU 转为 Markdown，图片回传 RustFS；txt / md 本地直读
 - **可观测与评测**：可选接入 Langfuse / OpenTelemetry，内置 RAG 离线评测脚本
 
+## 设计与评测
+
+当前分支处于 AI 友好改造 Phase 0（设计已确认，待执行）：
+
+- [AI 友好设计（作品集版）](docs/specs/2026-12-08-ai-friendly-design.md)
+- [ADR 0001–0007](docs/adr/)
+- [评测指南](docs/EVAL.md) / [运行手册](docs/RUNBOOK.md)
+
 ## 架构
 
 ```mermaid
@@ -218,6 +226,8 @@ pnpm dev
 - **权限计算没有缓存**：每次鉴权会查询用户角色与权限，QPS 高时会成为瓶颈
 - **refresh token 不可撤销**：无状态签发，改密或封禁后旧 token 在有效期内仍可用
 - **前后端契约手工维护**：前端 `types.ts` 为手写类型，未从 OpenAPI 生成，存在漂移风险
+- **评测脚本未完全接入**：`eval:rag` 可用；`eval:retrieval` / `eval:ci` 待 Phase 1
+- **工作区未恢复绿色**：当前有 18 个 `tsc` 错误和 163 个未跟踪文件，Phase 1 先接完
 - **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现
 - **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用
 - **单机基础设施**：本地 compose 为单节点，不具备生产级高可用

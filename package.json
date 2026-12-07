@@ -1,0 +1,15 @@
+{
+  "name": "knowledge-hub",
+  "private": true,
+  "scripts": {
+    "dev:server": "pnpm --dir server start:dev",
+    "dev:client": "pnpm --dir client dev",
+    "test:server": "pnpm --dir server test",
+    "test:e2e": "pnpm --dir server test:e2e",
+    "eval:retrieval": "pnpm --dir server eval:retrieval",
+    "eval:rag": "pnpm --dir server eval:rag",
+    "eval:ci": "pnpm --dir server eval:ci",
+    "build:client": "pnpm --dir client build",
+    "lint:server": "pnpm --dir server lint"
+  }
+}

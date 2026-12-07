@@ -1,0 +1,76 @@
+# 项目规则
+
+> `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
+> 当前阶段：AI 友好改造 Phase 0（设计已确认，待执行）；MCP 延后到 Phase 4 可选；
+> 分支 `feature/ai-friendly-refactor`。
+
+## 开工前先读 project-guide
+
+任何与代码相关的任务，开工前先读 [docs/project-guide.md](docs/project-guide.md)。
+包括：写功能、改 bug、重构、加测试、调依赖、评审代码。
+
+这份项目不是 AI-native 模板的 Hono/Workers/D1 栈，而是旧知识库的 NestJS + TypeORM +
+ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准，不要套模板的栈。
+
+## 这个项目的现状
+
+- 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
+- 缺口：只有 2 个真实 spec；没有集成/API 契约/E2E、没有 TypeORM migration 流程、
+  没有 OpenAPI、`ai-stream.service.ts` 等大文件难维护、MQ 无重试/DLQ。
+- 工作区当前有 163 个未跟踪文件、18 个 `tsc` 错误；先把基线恢复绿色，再做优化。
+- 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
+- 设计评审稿：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
+- 改造计划：[docs/specs/2026-12-07-ai-friendly-refactor.md](docs/specs/2026-12-07-ai-friendly-refactor.md)。
+- 评测 / 运行手册：[docs/EVAL.md](docs/EVAL.md) · [docs/RUNBOOK.md](docs/RUNBOOK.md)。
+
+## 命令
+
+```bash
+# 基础设施
+cd server && docker compose up -d
+
+# 后端
+pnpm --dir server start:dev
+pnpm --dir server test          # Jest，rootDir=src，当前 2 个 .spec.ts / 44 tests
+pnpm --dir server test:e2e
+pnpm --dir server eval:rag      # 当前可用
+# Phase 1 接入：eval:retrieval / eval:ci
+
+# 前端
+pnpm --dir client dev           # :5173
+pnpm --dir client build
+
+# 根目录快捷脚本（新增）
+pnpm test:server
+# pnpm eval:retrieval           # Phase 1 接入后可用
+```
+
+## 硬约束
+
+- **不重写 UI、不换栈**：AI 友好是加接缝，不是把 React/AntD 换成模板前端。
+- **新表/新字段走 migration**：不要依赖 TypeORM `synchronize`。
+- **services 不 import HTTP 类型**；controllers 不写 SQL；repository 不返回数据库行。
+- **外部模型 / MinerU 在测试里 fake**；真实调用只进 nightly eval，不进单测/CI。
+- **不提交** `.env`、API Key、模型 Key。
+- **文件尽量 <500 行**；改 `ai-stream.service.ts` 前先把工具定义拆到 `ai/tools/`。
+- **只改本次接缝涉及的模块**；不要顺手重构 30k 行平台。
+- 工作区有 163 个未跟踪文件（含 library / observability / eval 等新模块）和 18 个
+  `tsc` 错误，是待接完的优化资产；先接完再改，不要直接删。`git stash list` 当前为空，
+  不要再按 `stash@{0}` 找改动。
+
+## 改完代码后：判断要不要回写文档
+
+命中任一信号就考虑更新 `docs/project-guide.md`：
+
+- 加了一层 / 改了分层职责 / 挪了目录；
+- 引入或移除依赖，尤其带架构含义的；
+- 改了命令（package.json scripts）；
+- 踩到上游文档与实际不符的坑；
+- 改了表结构、接口契约、跨端共享类型；
+- 现有文档因这次改动变得不准确。
+
+## 更新文档前：先跟用户确认
+
+不要直接改文档。先说明「写什么、写到哪个文件、为什么值得写」，逐条过四问：
+会重现吗？不写会重踩吗？是决策/经验而不是抄文档吗？现有文档没有等价内容吗？
+任一条答“否”就不写。修正已经写错的内容例外，直接改并说明。

@@ -96,6 +96,24 @@ export class PipelineOrchestrator {
   }
 
   /**
+   * 删除某文档在三套索引里的全部数据（库删除 / 归档 / 重建前调用）。
+   * 单个索引失败不阻塞其余清理，但会记录错误。
+   */
+  async removeDocumentIndexes(documentId: string) {
+    const results = await Promise.allSettled([
+      this.vectorIndexService.deleteByDocId(documentId),
+      this.searchIndexService.deleteDocument(documentId),
+      this.graphBuildService.deleteForDocument(documentId),
+    ]);
+    const failed = results.filter((result) => result.status === 'rejected');
+    if (failed.length) {
+      this.logger.warn(
+        `删除文档索引部分失败：documentId=${documentId}, failed=${failed.length}`,
+      );
+    }
+  }
+
+  /**
    * 处理 Search 索引消息。
    * INDEX：按 documentId 从 Postgres + Mongo 拉全文，写入 ES kh_document。
    * DELETE：按 documentId 删除。

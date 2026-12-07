@@ -294,6 +294,60 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
     return fused;
   }
 
+  /** 库维度 chunk 数；ES 不可用时返回 null，供观测页降级。 */
+  async getChunkStatsByLibrary(): Promise<Map<string, number> | null> {
+    if (!this.es) return null;
+    const response = await this.es.search({
+      index: CHUNK_INDEX,
+      size: 0,
+      aggs: {
+        by_library: { terms: { field: 'library_id', size: 1000 } },
+      },
+    });
+    const aggs = response.aggregations as
+      | {
+          by_library?: {
+            buckets?: Array<{ key: string | number; doc_count: number }>;
+          };
+        }
+      | undefined;
+    return new Map(
+      (aggs?.by_library?.buckets ?? []).map((bucket) => [
+        String(bucket.key),
+        bucket.doc_count,
+      ]),
+    );
+  }
+
+  /** 全量 chunk 数与覆盖的 documentId；ES 不可用时返回 null。 */
+  async getChunkStats(): Promise<{
+    count: number;
+    documentIds: string[];
+  } | null> {
+    if (!this.es) return null;
+    const [count, documents] = await Promise.all([
+      this.es.count({ index: CHUNK_INDEX }),
+      this.es.search({
+        index: CHUNK_INDEX,
+        size: 0,
+        aggs: {
+          documents: { terms: { field: 'document_id', size: 10000 } },
+        },
+      }),
+    ]);
+    const aggs = documents.aggregations as
+      | {
+          documents?: { buckets?: Array<{ key: string | number }> };
+        }
+      | undefined;
+    return {
+      count: count.count,
+      documentIds: (aggs?.documents?.buckets ?? []).map((bucket) =>
+        String(bucket.key),
+      ),
+    };
+  }
+
   private clampTopK(topK: number): number {
     return Math.min(Math.max(topK, 1), 50);
   }

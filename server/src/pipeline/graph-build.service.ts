@@ -377,6 +377,64 @@ export class GraphBuildService implements OnModuleInit, OnModuleDestroy {
   /**
    * 查询实体节点。Neo4j 不可用时返回 []。
    */
+  /** 图谱规模统计；Neo4j 不可用时返回 null。 */
+  async getGraphStats(): Promise<{
+    nodes: number | null;
+    relationships: number | null;
+    labels: Record<string, number>;
+  } | null> {
+    if (!this.driver) return null;
+    const session = this.driver.session();
+    try {
+      const [nodeResult, relResult] = await Promise.all([
+        session.run(
+          `MATCH (n)
+           WITH labels(n) AS labels, count(*) AS count
+           RETURN sum(count) AS nodes,
+                  collect({ labels: labels, count: count }) AS byLabel`,
+        ),
+        session.run(`MATCH ()-[r]->() RETURN count(r) AS relationships`),
+      ]);
+      const nodeRecord = nodeResult.records[0];
+      const relRecord = relResult.records[0];
+      const labels: Record<string, number> = {};
+      const byLabel = (nodeRecord?.get('byLabel') ?? []) as Array<{
+        labels: string[];
+        count: { toNumber?: () => number } | number;
+      }>;
+      for (const item of byLabel) {
+        const count =
+          typeof item.count === 'number'
+            ? item.count
+            : (item.count?.toNumber?.() ?? 0);
+        for (const label of item.labels ?? []) {
+          labels[label] = (labels[label] ?? 0) + count;
+        }
+      }
+      const rawNodes = nodeRecord?.get('nodes');
+      const rawRelationships = relRecord?.get('relationships');
+      return {
+        nodes:
+          rawNodes && typeof rawNodes === 'object' && 'toNumber' in rawNodes
+            ? (rawNodes as { toNumber: () => number }).toNumber()
+            : Number(rawNodes ?? 0),
+        relationships:
+          rawRelationships &&
+          typeof rawRelationships === 'object' &&
+          'toNumber' in rawRelationships
+            ? (rawRelationships as { toNumber: () => number }).toNumber()
+            : Number(rawRelationships ?? 0),
+        labels,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`读取图谱统计失败：${message}`);
+      return null;
+    } finally {
+      await session.close();
+    }
+  }
+
   async listNodes(type?: string, limit = 200, scope?: DocumentAccessScope) {
     if (!this.driver) {
       this.logger.warn('跳过图谱节点查询（Neo4j 不可用）');

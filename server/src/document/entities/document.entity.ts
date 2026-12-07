@@ -39,6 +39,15 @@ export class DocumentEntity {
   })
   categoryId?: string | null;
 
+  /** 所属知识库 ID */
+  @Column({
+    name: 'library_id',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintTransformer,
+  })
+  libraryId?: string | null;
+
   /** 团队 ID */
   @Column({
     name: 'team_id',

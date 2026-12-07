@@ -25,6 +25,10 @@ export class AiMessageEntity {
   @Column({ type: 'jsonb', nullable: true })
   sources?: ChatSource[] | null;
 
+  /** 贯穿一轮问答的 trace_id，反馈与观测按它关联 */
+  @Column({ name: 'trace_id', type: 'varchar', length: 64, nullable: true })
+  traceId?: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 }

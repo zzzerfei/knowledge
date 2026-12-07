@@ -7,6 +7,14 @@ import { RerankerService } from './reranker.service';
 import { accessFromUser } from '../document/document-access';
 import type { AuthUser } from '../auth/auth-user.interface';
 
+/** 观测页读取的检索缓存计数 key；当前未接缓存时读取值为 0。 */
+export function retrievalCacheStatKeys() {
+  return {
+    hit: 'kh:retrieval:cache:hit',
+    miss: 'kh:retrieval:cache:miss',
+  };
+}
+
 /**
  * kh_chunk 混合检索：
  * 向量召回 + 关键词召回 → RRF 粗融合 → reranker 精排。

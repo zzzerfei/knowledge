@@ -37,6 +37,10 @@ export class RedisService implements OnModuleDestroy {
     return this.client.ttl(key);
   }
 
+  async incr(key: string): Promise<number> {
+    return this.client.incr(key);
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.client.quit();
   }

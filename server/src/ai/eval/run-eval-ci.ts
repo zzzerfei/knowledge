@@ -119,18 +119,14 @@ async function runAgentSuite(stream: AiStreamService): Promise<AgentAggregate> {
       const bucket =
         aggregate.metrics[score.name] ??
         (aggregate.metrics[score.name] = { values: [], skipped: 0, failed: 0 });
-      if (
-        score.status === "skipped" ||
-        (!score.status && score.value == null)
-      ) {
-        bucket.skipped += 1;
-      } else if (score.status && score.status !== "ok") {
+      const judgeFailed =
+        score.value == null &&
+        /judge 失败|未配置评测模型/.test(score.comment ?? "");
+      if (judgeFailed) {
         bucket.failed += 1;
-        logger.warn(
-          `${score.name} 判分失败（${score.status}）：${score.comment ?? ""}`,
-        );
+        logger.warn(`${score.name} 判分失败：${score.comment ?? ""}`);
       } else if (score.value == null) {
-        // status=ok 但没有可计算的样本（例如未拆出断言），不算判分失败
+        // 无期望金标 / 本题跳过：不算判分失败
         bucket.skipped += 1;
       } else {
         bucket.values.push(score.value);

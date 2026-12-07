@@ -142,6 +142,13 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
    * 关键词检索 kh_document。
    * ES 不可用时返回空分页，不抛错。
    */
+  /** 文档级索引条数；ES 不可用时返回 null。 */
+  async getDocumentCount(): Promise<number | null> {
+    if (!this.es) return null;
+    const result = await this.es.count({ index: ES_INDEX });
+    return result.count;
+  }
+
   async searchDocuments(params: {
     keyword: string;
     page?: number;

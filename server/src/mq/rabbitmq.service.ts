@@ -168,6 +168,34 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** 三个业务队列的积压 / 消费者数；MQ 不可用时返回 null。 */
+  async getQueueStats(): Promise<
+    Array<{
+      queue: string;
+      ready: number;
+      consumers: number;
+      source: string;
+    }> | null
+  > {
+    if (!this.enabled || !this.channel) return null;
+    const queues = [RAG_REINDEX_QUEUE, SEARCH_INDEX_QUEUE, KG_GRAPH_QUEUE];
+    return Promise.all(
+      queues.map(async (queue) => {
+        try {
+          const info = await this.channel!.checkQueue(queue);
+          return {
+            queue,
+            ready: info.messageCount,
+            consumers: info.consumerCount,
+            source: 'rabbitmq',
+          };
+        } catch {
+          return { queue, ready: 0, consumers: 0, source: 'rabbitmq' };
+        }
+      }),
+    );
+  }
+
   private async assertTopology(ch: ConfirmChannel) {
     await ch.assertExchange(RAG_REINDEX_EXCHANGE, 'topic', { durable: true });
     await ch.assertQueue(RAG_REINDEX_QUEUE, { durable: true });

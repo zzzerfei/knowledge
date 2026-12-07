@@ -382,7 +382,8 @@ function toLangfuseEvaluator(fn: EvaluatorFn) {
   };
 }
 
-export const AGENT_EVALUATORS = [
+/** 原始评估器：给 eval:ci 直接聚合用，不经过 Langfuse 包装。 */
+export const AGENT_EVALUATOR_FNS: EvaluatorFn[] = [
   intentMatch,
   toolPolicy,
   rewriteLoop,
@@ -392,4 +393,7 @@ export const AGENT_EVALUATORS = [
   falseHit,
   completeness,
   groundedness,
-].map(toLangfuseEvaluator);
+];
+
+/** Langfuse experiment 用的包装版。 */
+export const AGENT_EVALUATORS = AGENT_EVALUATOR_FNS.map(toLangfuseEvaluator);

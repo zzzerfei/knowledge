@@ -234,7 +234,69 @@ CREATE TABLE IF NOT EXISTS kh_ai_message (
     role VARCHAR(16) NOT NULL,
     content TEXT NOT NULL,
     sources JSONB,
+    trace_id VARCHAR(64),
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_kh_ai_message_session_id
     ON kh_ai_message(session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_kh_ai_message_trace_id
+    ON kh_ai_message(trace_id);
+
+-- ==================== 回答反馈 ====================
+
+CREATE TABLE IF NOT EXISTS kh_ai_feedback (
+    id BIGINT PRIMARY KEY,
+    message_id BIGINT NOT NULL REFERENCES kh_ai_message(id) ON DELETE CASCADE,
+    session_id BIGINT NOT NULL REFERENCES kh_ai_session(id) ON DELETE CASCADE,
+    trace_id VARCHAR(64),
+    user_id BIGINT NOT NULL,
+    rating SMALLINT NOT NULL,
+    reason VARCHAR(200),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (message_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_kh_ai_feedback_session
+    ON kh_ai_feedback(session_id, created_at);
+
+-- ==================== 知识库 ====================
+
+CREATE TABLE IF NOT EXISTS kh_library (
+    id BIGINT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    owner_id BIGINT,
+    team_id BIGINT,
+    is_public BOOLEAN NOT NULL DEFAULT false,
+    chunk_strategy VARCHAR(20) NOT NULL DEFAULT 'fixed',
+    chunk_size INT NOT NULL DEFAULT 512,
+    chunk_overlap INT NOT NULL DEFAULT 64,
+    retrieval_top_k INT NOT NULL DEFAULT 5,
+    retrieval_min_score DOUBLE PRECISION NOT NULL DEFAULT 0.4,
+    rerank_enabled BOOLEAN NOT NULL DEFAULT true,
+    rebuild_status VARCHAR(16) NOT NULL DEFAULT 'idle',
+    last_rebuilt_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    create_by BIGINT,
+    update_by BIGINT,
+    deleted BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS idx_kh_library_owner ON kh_library(owner_id);
+CREATE INDEX IF NOT EXISTS idx_kh_library_team ON kh_library(team_id);
+
+INSERT INTO kh_library (
+    id, name, description, owner_id, is_public,
+    chunk_strategy, chunk_size, chunk_overlap,
+    retrieval_top_k, retrieval_min_score, rerank_enabled
+) VALUES (
+    100000000000000001, '默认知识库', '存量文档迁移的默认知识库', 1000000000000000001, true,
+    'fixed', 512, 64, 5, 0.4, true
+) ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE kh_document ADD COLUMN IF NOT EXISTS library_id BIGINT;
+UPDATE kh_document SET library_id = 100000000000000001 WHERE library_id IS NULL;
+ALTER TABLE kh_document ALTER COLUMN library_id SET DEFAULT 100000000000000001;
+ALTER TABLE kh_document ALTER COLUMN library_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_kh_document_library ON kh_document(library_id);
+ALTER TABLE kh_document ADD COLUMN IF NOT EXISTS index_config JSONB;

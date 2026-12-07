@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-04T06:40:37.474Z",
+  "gitSha": "47a5d02",
+  "datasetVersion": "retrieval-v2",
+  "corpus": {
+    "documents": 23
+  },
+  "config": {
+    "topK": 10,
+    "hybridTopK": 20,
+    "rerank": true,
+    "models": {
+      "embedding": "text-embedding-v3",
+      "rerank": "qwen3-rerank",
+      "judge": "deepseek-chat"
+    },
+    "answerTopK": 5
+  },
+  "agent": {
+    "samples": 9,
+    "metrics": {
+      "intent_match": {
+        "mean": 1,
+        "n": 9,
+        "skipped": 0,
+        "failed": 0
+      },
+      "tool_policy": {
+        "mean": 1,
+        "n": 9,
+        "skipped": 0,
+        "failed": 0
+      },
+      "rewrite_loop": {
+        "mean": 1,
+        "n": 1,
+        "skipped": 8,
+        "failed": 0
+      },
+      "refusal_quality": {
+        "mean": 1,
+        "n": 2,
+        "skipped": 7,
+        "failed": 0
+      },
+      "hit_at_5": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "precision_at_5": {
+        "mean": 0.8333333333333334,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "false_hit": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "completeness": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "groundedness": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "groundedness_contradicted": {
+        "mean": 0,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "citation_coverage": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      },
+      "citation_support": {
+        "mean": 1,
+        "n": 3,
+        "skipped": 6,
+        "failed": 0
+      }
+    }
+  },
+  "retrieval": {
+    "queries": {
+      "total": 22,
+      "answerable": 18,
+      "unanswerable": 4
+    },
+    "modes": {
+      "bm25": {
+        "recallAt5": 1,
+        "mrrAt10": 0.9277777777777777,
+        "ndcgAt10": 0.9454323644892221,
+        "hardNegativeTop1Rate": 0,
+        "p50LatencyMs": 25,
+        "p95LatencyMs": 53.49999999999999
+      },
+      "vector": {
+        "recallAt5": 1,
+        "mrrAt10": 0.9351851851851851,
+        "ndcgAt10": 0.9517183196428588,
+        "hardNegativeTop1Rate": 0.25,
+        "p50LatencyMs": 348.5,
+        "p95LatencyMs": 799.5499999999998
+      },
+      "hybrid": {
+        "recallAt5": 1,
+        "mrrAt10": 0.9444444444444444,
+        "ndcgAt10": 0.9589921948412731,
+        "hardNegativeTop1Rate": 0,
+        "p50LatencyMs": 234.5,
+        "p95LatencyMs": 297.55
+      },
+      "hybrid-rerank": {
+        "recallAt5": 1,
+        "mrrAt10": 1,
+        "ndcgAt10": 1,
+        "hardNegativeTop1Rate": 0.5,
+        "p50LatencyMs": 618,
+        "p95LatencyMs": 1007.4999999999998
+      }
+    }
+  }
+}

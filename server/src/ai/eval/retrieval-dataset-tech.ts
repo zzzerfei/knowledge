@@ -1,0 +1,233 @@
+import type { RetrievalItem } from "./retrieval.types";
+
+/**
+ * 技术语料评测集：LLM 六模块 + Vue 3 + Agent 工程。
+ *
+ * <p>与制度题库分开维护：语料从 23 篇扩到 100 篇后，原来的干扰结构全变了，
+ * 两套题混在一起跑会让 baseline 失去可比性。用 EVAL_DATASET=tech 切换。</p>
+ *
+ * <p>不可答题挑的是「同域但没有答案」：有相邻主题文档，但具体参数/结论不在语料里，
+ * 用来验证检索不会硬塞、生成层会拒答。</p>
+ */
+export const TECH_RETRIEVAL_DATASET: RetrievalItem[] = [
+  {
+    id: "tech-rerank-choice",
+    query: "先粗筛一批结果再精排一遍，精排那一步的模型怎么挑",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["Rerank 模型与两阶段排序"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-hnsw-params",
+    query: "HNSW 的 M 和 efConstruction 调大有什么影响",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["向量数据库选型与 HNSW 索引原理"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-hybrid-fusion",
+    query: "关键词搜一路、语义搜一路，两路结果怎么合成一个列表",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["检索召回：BM25、稠密检索与混合检索"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-chunk-overlap",
+    query: "文档切分的时候重叠比例留多少合适",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["文档分块策略与边界处理"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-rag-cache",
+    query: "线上问答怎么扛住重复提问和模型超时",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["RAG 生产化：缓存、降级与增量索引"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-eval-metrics",
+    query: "检索评测里 MRR 和 nDCG 有什么区别",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["RAG 评测：检索指标与生成指标"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-graphrag",
+    query: "实体关系图怎么辅助语义召回",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["知识图谱增强 RAG"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-agent-tool-schema",
+    query: "给智能体注册工具时，参数说明怎么写模型才不容易填错",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["工具调用：Schema 设计与错误处理"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-react-vs-plan",
+    query: "智能体是先想好全部步骤再执行，还是边做边想，怎么取舍",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["规划模式：Plan-and-Execute 与 ReAct"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-multi-agent-bus",
+    query: "多个 agent 协同时，它们之间靠什么通信",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["多智能体协作与消息总线"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-agent-memory",
+    query: "对话轮次很多以后，历史怎么裁剪才不丢关键信息",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["Agent 记忆：短期、长期与压缩"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-vllm-paged",
+    query: "vLLM 的 PagedAttention 解决了什么问题",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["推理部署：vLLM、连续批处理与量化"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-lora-rank",
+    query: "LoRA 的 rank 一般设多少，越大越好吗",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["LoRA 与参数高效微调"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-dpo-beta",
+    query: "DPO 里的 beta 参数起什么作用",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["DPO 原理与调参"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-mcp-host-server",
+    query: "MCP 里 Host、Client 和 Server 是什么关系",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["MCP 核心概念：Host、Client 与 Server"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-prompt-injection",
+    query: "用户把恶意指令塞进文档里，怎么防止模型照做",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["提示注入与越权防护"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-vue-ref-reactive",
+    query: "vue3 里 ref 和 reactive 什么时候用哪个",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["ref 与 reactive 的使用边界"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-vue-vmemo",
+    query: "v-memo 适合优化什么场景",
+    suite: "identifier",
+    answerable: true,
+    relevantDocTitles: ["渲染性能：v-memo、shallowRef 与虚拟列表"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-sse-resume",
+    query: "流式返回中途断了，前端怎么接着往下收",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["流式输出与 SSE 断线重连"],
+    hardNegativeTitles: [],
+  },
+  {
+    id: "tech-langgraph-checkpoint",
+    query: "工作流跑到一半等人工审批，恢复时状态从哪来",
+    suite: "paraphrase",
+    answerable: true,
+    relevantDocTitles: ["LangGraph 状态图编排与中断恢复"],
+    hardNegativeTitles: [],
+  },
+  // ---- 不可答：同域有相邻文档，但答案不在语料里 ----
+  {
+    id: "tech-unanswerable-vue-rust",
+    query: "Vue 3 编译器用 Rust 重写以后性能提升了多少",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: [
+      "Vue 3 响应式原理：Proxy 与依赖收集",
+      "渲染性能：v-memo、shallowRef 与虚拟列表",
+    ],
+  },
+  {
+    id: "tech-unanswerable-moe",
+    query: "DeepSeek V3 的 MoE 有多少个专家、激活几个",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: [
+      "推理部署：vLLM、连续批处理与量化",
+      "多模态模型架构总览",
+    ],
+  },
+  {
+    id: "tech-unanswerable-k8s-eviction",
+    query: "Kubernetes 的 Pod 驱逐阈值怎么配",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: ["Agent 服务部署、限流与灰度"],
+  },
+  {
+    id: "tech-unanswerable-webgpu",
+    query: "WebGPU 的 bind group 布局怎么写",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: ["渲染性能：v-memo、shallowRef 与虚拟列表"],
+  },
+  {
+    id: "tech-unanswerable-pg-mvcc",
+    query: "PostgreSQL 的 MVCC 快照隔离是怎么实现的",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: [
+      "多租户隔离与配额",
+      "RAG 生产化：缓存、降级与增量索引",
+    ],
+  },
+  {
+    id: "tech-unanswerable-flashattention",
+    query: "FlashAttention 3 在 H100 上算力利用率能到多少",
+    suite: "unanswerable",
+    answerable: false,
+    relevantDocTitles: [],
+    hardNegativeTitles: ["推理部署：vLLM、连续批处理与量化"],
+  },
+];
+
+export const TECH_RETRIEVAL_DATASET_VERSION = "retrieval-tech-v1";

@@ -12,12 +12,12 @@
 | 端到端 judge | 已有：`server/src/ai/eval/evaluators.ts` |
 | baseline | 已有：`server/eval-baseline.json`、`server/eval-baseline-tech.json` |
 | 门禁纯函数 | 已有：`server/src/ai/eval/gate.ts` |
-| `eval:retrieval` / `eval:ci` 脚本 | **Phase 1 补**：当前 `server/package.json` 只有 `eval:rag` |
-| `run-eval-ci.ts` | **Phase 1 修**：当前引用了不存在的 `AGENT_EVALUATOR_FNS` |
-| 当前工作区 | 未恢复绿色：`tsc --noEmit` 有 18 个错误，baseline 仍是旧 git SHA |
+| `eval:retrieval` / `eval:ci` 脚本 | 已接入 `server/package.json` |
+| `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed |
+| 当前工作区 | Phase 1 已恢复绿色：`tsc` 0、44 个测试、client 构建通过；baseline 仍是旧 git SHA |
 
-现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 1
-修完编译和脚本后，必须重新生成 baseline，并在文件里保留旧值做对比。
+现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
+需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。
 
 ## 2. 数据集
 
@@ -132,7 +132,8 @@ policy 扩到 50–100 题，覆盖：
 2. **rerank 在 policy 上放大硬干扰**：hybrid-rerank 的干扰 Top1 是 0.50，
    hybrid 是 0.00。需要排查：模型对同域干扰的偏好、阈值、金标是否过窄。
 3. **rerank 延迟高**：tech P95 1552ms，policy P95 1007ms；demo 要说明成本。
-4. **baseline 过期**：当前工作区有 18 个 tsc 错误；Phase 1 后必须重跑。
+4. **baseline 过期**：Phase 1 已让编译和脚本可用，但 baseline 仍是旧 git SHA 的结果；
+   Phase 2/3 重建索引后必须重跑。
 
 ## 5. 门禁
 
@@ -154,15 +155,12 @@ policy 扩到 50–100 题，覆盖：
 
 ## 6. 怎么跑
 
-### 6.1 当前可用
+### 6.1 命令
 
 ```bash
+# 端到端实验（Langfuse / judge）
 pnpm --dir server eval:rag
-```
 
-### 6.2 Phase 1 接入后
-
-```bash
 # 只跑检索消融
 pnpm --dir server eval:retrieval
 

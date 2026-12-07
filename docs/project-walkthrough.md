@@ -478,7 +478,7 @@ cd server && node scripts/seed-documents.mjs
 pnpm eval:retrieval          # 检索消融
 pnpm eval:rag                # 端到端逐题判分明细
 pnpm eval:ci                 # 回归门禁（检索）
-pnpm eval:ci:all             # 回归门禁（检索 + 端到端）
+pnpm eval:ci -- --suite=all  # 回归门禁（检索 + 端到端）
 ```
 
 测试账号：`admin / reviewer / user`，密码均为 `123456`。

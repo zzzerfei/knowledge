@@ -61,8 +61,9 @@ pnpm --dir server install
 pnpm --dir server start:dev        # :3000
 pnpm --dir server test             # Jest，rootDir=src；当前 2 个 .spec.ts / 44 tests
 pnpm --dir server test:e2e
-pnpm --dir server eval:rag         # 当前可用
-# Phase 1 接入：pnpm --dir server eval:retrieval / eval:ci
+pnpm --dir server eval:rag         # 端到端实验
+pnpm --dir server eval:retrieval   # 检索消融
+pnpm --dir server eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
 
 # 前端
 pnpm --dir client install
@@ -71,7 +72,8 @@ pnpm --dir client build
 
 # 根目录快捷脚本
 pnpm test:server
-# pnpm eval:retrieval              # Phase 1 接入后可用
+pnpm eval:retrieval
+pnpm eval:ci
 ```
 
 ## 分层
@@ -104,7 +106,8 @@ pnpm test:server
 
 现状：`server/src` 下有 2 个 `.spec.ts`（44 个测试通过）；
 `server/test/app.e2e-spec.ts` 仍是默认骨架；前端没有测试。
-评测脚本是独立的质量门禁，不是单测；`eval:retrieval` / `eval:ci` 脚本待 Phase 1 接入。
+`eval:retrieval` / `eval:ci` 脚本已接入并通过类型检查；真实运行需要基础设施和模型 Key。
+评测是独立的质量门禁，不是单测。
 
 目标（按改造计划逐周补）：
 
@@ -126,10 +129,11 @@ pnpm test:server
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 工作区有 163 个未跟踪文件（含 library / observability / eval 等新模块）和 18 个
-  `tsc` 错误；是待接完的优化资产，先接完再改，不要直接删。
-- `eval:retrieval` / `eval:ci` 命令尚未定义；`run-eval-ci.ts` 引用了不存在的导出。
-  评测命令以 [EVAL.md](EVAL.md) 的状态表为准。
+- Phase 1 已恢复绿色：`tsc` 0、44 个测试、client 构建通过；163 个未跟踪文件已分批提交。
+- 新模块（library / observability / telemetry / social 等）仍可能没注册到 `AppModule`
+  或没有对应表；改动前先确认依赖是否接完。
+- baseline 仍是旧 git SHA 的结果；Phase 2/3 需要重跑并更新 [EVAL.md](EVAL.md)。
+- `run-eval-ci.ts` 已修；评测命令以 [EVAL.md](EVAL.md) 的状态表为准。
 
 ## 加一个接口的顺序
 

@@ -22,12 +22,12 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
 ## 当前阶段（重要）
 
 - 分支：`feature/ai-friendly-refactor`。
-- Phase 0 设计已确认；Phase 1 正在恢复绿色。
-- 工作区已知：`tsc --noEmit` 有 18 个错误；`eval:retrieval` / `eval:ci` 脚本待补；
-  `run-eval-ci.ts` 引用了不存在的导出。
-- 已有 2 个真实 spec（44 个测试通过）；没有 API 契约 / E2E / OpenAPI。
+- Phase 0 设计已确认；Phase 1 已恢复绿色。
+- 工作区状态：`tsc` 0 错误；44 个测试通过；client `tsc -b` / Vite 构建通过；
+  `eval:retrieval` / `eval:ci` 脚本已接入。
+- 已有 2 个真实 spec；没有 API 契约 / E2E / OpenAPI。
 - 新模块（library / category / share / social / notification / version / observability /
-  telemetry）已入库但未全部接完；先接完再改，不要直接删。
+  telemetry）已入库，但部分还没注册到 `AppModule` 或没有对应表；改之前先确认依赖接完。
 
 ## 技术栈
 
@@ -92,8 +92,9 @@ cd server && cp .env.example .env && docker compose up -d
 pnpm --dir server start:dev        # :3000
 pnpm --dir server test             # Jest，当前 2 个 spec / 44 tests
 pnpm --dir server test:e2e
-pnpm --dir server eval:rag         # 当前可用
-# Phase 1 接入：eval:retrieval / eval:ci
+pnpm --dir server eval:rag         # 端到端实验
+pnpm --dir server eval:retrieval   # 检索消融
+pnpm --dir server eval:ci          # 回归门禁（需基础设施）
 
 # 前端
 pnpm --dir client dev              # :5173，/api 代理到 3000
@@ -111,7 +112,7 @@ pnpm test:server
 | ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
 | ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
 | ④ E2E | Playwright（Phase 2） | `pnpm test:e2e`（待接） |
-| 评测门禁 | `eval:retrieval` / `eval:ci`（Phase 1） | 见 [EVAL.md](../../../docs/EVAL.md) |
+| 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
 细节见 [tdd skill](../tdd/SKILL.md)。
@@ -164,5 +165,5 @@ pnpm test:server
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 工作区 163 个未跟踪文件已提交为 WIP；Phase 1 接完前不要假设它们能跑。
+- 163 个未跟踪文件已分批提交为 WIP；新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

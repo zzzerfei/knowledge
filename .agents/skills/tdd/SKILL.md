@@ -58,8 +58,10 @@ pnpm --dir server test:e2e
 npx tsc --noEmit -p server/tsconfig.json
 pnpm --dir client build
 
-# 评测（当前 eval:rag 可用；eval:retrieval / eval:ci 待 Phase 1）
+# 评测（需要基础设施 / 模型 Key；eval:retrieval / eval:ci 已接入）
 pnpm --dir server eval:rag
+pnpm --dir server eval:retrieval
+pnpm --dir server eval:ci
 ```
 
 ## 反模式

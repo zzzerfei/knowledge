@@ -86,11 +86,11 @@ pnpm --dir client build
 | 纯函数 / service | `pnpm --dir server test` |
 | API / DTO / 契约 | Supertest 契约测试 + `tsc` |
 | 前端页面 | `pnpm --dir client build` + 本地浏览器走查 |
-| 检索 / 分块 / 模型 | `eval:retrieval` + `eval:ci`（Phase 1 接入后） |
+| 检索 / 分块 / 模型 | `eval:retrieval` + `eval:ci` |
 | 评测 / 门禁 | `docs/EVAL.md` 更新 baseline 与失败样例 |
 
 评测命令的当前状态以 [EVAL.md](../../../docs/EVAL.md) 为准：
-`eval:rag` 可用；`eval:retrieval` / `eval:ci` 待 Phase 1。
+`eval:rag` / `eval:retrieval` / `eval:ci` 已接入；真实运行需要基础设施和模型 Key。
 不要在普通单测 / PR CI 里调真实模型。
 
 ## 阶段 5：本地演示与验证

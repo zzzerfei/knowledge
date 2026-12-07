@@ -1,6 +1,7 @@
 # AI 友好知识库设计（作品集版）
 
-- 状态：已确认，待执行
+- 状态：设计已确认；Phase 1 已恢复绿色（`tsc` 0 / 44 tests / client 构建通过），
+  baseline、OpenAPI、E2E 待 Phase 2/3
 - 日期：2026-12-08
 - 分支：`feature/ai-friendly-refactor`
 - 目标：在不重写 UI / 技术栈的前提下，把现有多模块知识库改造成一条
@@ -21,8 +22,9 @@
 
 1. **可验证性不足**：改检索参数、分块策略或模型后，无法稳定判断变好还是变坏。
 2. **契约不稳定**：没有 OpenAPI，前端类型手写，接口一改就漂移。
-3. **工程基线不绿**：工作区有 163 个未跟踪文件，`tsc --noEmit` 有 18 个错误；
-   `eval:retrieval` / `eval:ci` 脚本未定义，`run-eval-ci` 还引用了不存在的导出。
+3. **工程基线不绿**（Phase 1 已修）：工作区曾有 163 个未跟踪文件、18 个 `tsc` 错误；
+   `eval:retrieval` / `eval:ci` 脚本曾未定义，`run-eval-ci` 还引用了不存在的导出。
+   现在 163 个文件已分批提交，`tsc` 0 错误，评测脚本已接入；baseline 仍需重跑。
 4. **服务边界缺失**：没有 API Key、审计、限流、MCP 入口；但当前不把对外服务作为目标。
 
 作品集版本不追求“全平台整洁”，只追求一条主线：
@@ -307,7 +309,7 @@ Baseline 必须记录：git SHA、数据集版本、语料规模、模型版本�
 | 阶段 | 交付 | 验收 |
 | --- | --- | --- |
 | Phase 0 设计 | 本 spec + 6 篇 ADR + EVAL + RUNBOOK | 设计评审通过，不改代码 |
-| Phase 1 恢复绿色 | 修 18 个 tsc 错误；补 `eval:retrieval` / `eval:ci`；修 `run-eval-ci`；整理 163 个未跟踪文件 | `tsc` 0 错误；`test` / `eval:ci` / `client build` 可跑 |
+| Phase 1 恢复绿色（已完成） | 修 18 个 tsc 错误；补 `eval:retrieval` / `eval:ci`；修 `run-eval-ci`；整理 163 个未跟踪文件 | `tsc` 0 错误；44 tests；client 构建通过；eval 脚本已接入 |
 | Phase 2 验证接缝 | 纯函数 / service / API 测试；OpenAPI；migration；MQ retry / DLQ；拆大文件 | `pnpm test:all` 绿；`/openapi.json` 可访问 |
 | Phase 3 评测优化 | 扩数据集；chunk 级 / 引用级指标；alias / reindex；多查询 / 父子块；阈值校准 | `docs/EVAL.md` 有 baseline + before/after |
 | Phase 4 作品集证据 | trace 截图；demo 视频；README；可选只读 MCP | 一次问答全链路可演示；MCP `tools/list` + `search_knowledge` |
@@ -316,16 +318,18 @@ Baseline 必须记录：git SHA、数据集版本、语料规模、模型版本�
 
 ## 10. 验收标准
 
-- [ ] `npx tsc --noEmit` 0 错误。
-- [ ] `pnpm test` 通过；`src` 下至少覆盖纯函数、检索 service、API 契约。
-- [ ] `pnpm test:e2e` 主链路通过。
-- [ ] `pnpm eval:retrieval` / `pnpm eval:ci` 可复现 baseline；退化时退出码非 0。
-- [ ] `GET /openapi.json` 可访问；客户端类型由 OpenAPI 生成。
-- [ ] 一次问答的 trace 可看到 Query 改写、召回、rerank、grader、引用。
-- [ ] `docs/EVAL.md` 有数据集、指标、baseline、失败样例。
-- [ ] `docs/RUNBOOK.md` 有启动、reindex、rollback、DLQ、migration。
+- [x] `npx tsc --noEmit` 0 错误（Phase 1）。
+- [x] `pnpm test` 通过（44 tests，Phase 1）。
+- [ ] `src` 下覆盖纯函数、检索 service、API 契约（目前只有 2 个纯函数 spec）。
+- [ ] `pnpm test:e2e` 主链路通过（Phase 2）。
+- [ ] `pnpm eval:retrieval` / `pnpm eval:ci` 可复现 baseline；退化时退出码非 0
+  （脚本已接入，baseline 待重跑）。
+- [ ] `GET /openapi.json` 可访问；客户端类型由 OpenAPI 生成（Phase 2）。
+- [ ] 一次问答的 trace 可看到 Query 改写、召回、rerank、grader、引用（Phase 2）。
+- [x] `docs/EVAL.md` 有数据集、指标、baseline、失败样例。
+- [x] `docs/RUNBOOK.md` 有启动、reindex、rollback、DLQ、migration。
 - [ ] README 能让人 10 分钟内启动并跑通 demo。
-- [ ] 可选：MCP `tools/list` + `search_knowledge` 真实调用成功。
+- [ ] 可选：MCP `tools/list` + `search_knowledge` 真实调用成功（Phase 4）。
 
 ## 11. 风险与取舍
 

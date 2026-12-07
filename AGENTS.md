@@ -29,7 +29,8 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
 - 缺口：只有 2 个真实 spec；没有集成/API 契约/E2E、没有 TypeORM migration 流程、
   没有 OpenAPI、`ai-stream.service.ts` 等大文件难维护、MQ 无重试/DLQ。
-- 工作区当前有 163 个未跟踪文件、18 个 `tsc` 错误；先把基线恢复绿色，再做优化。
+- Phase 1 已恢复绿色：`tsc` 0 错误、44 个测试通过、client `tsc -b` / Vite 构建通过；
+  163 个未跟踪文件已分批提交。新模块仍有未注册/未迁移部分，Phase 2 继续。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 设计评审稿：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
 - 改造计划：[docs/specs/2026-12-07-ai-friendly-refactor.md](docs/specs/2026-12-07-ai-friendly-refactor.md)。
@@ -45,16 +46,18 @@ cd server && docker compose up -d
 pnpm --dir server start:dev
 pnpm --dir server test          # Jest，rootDir=src，当前 2 个 .spec.ts / 44 tests
 pnpm --dir server test:e2e
-pnpm --dir server eval:rag      # 当前可用
-# Phase 1 接入：eval:retrieval / eval:ci
+pnpm --dir server eval:rag      # 端到端实验
+pnpm --dir server eval:retrieval
+pnpm --dir server eval:ci       # 需要真实 Postgres / ES / 模型 Key
 
 # 前端
 pnpm --dir client dev           # :5173
 pnpm --dir client build
 
-# 根目录快捷脚本（新增）
+# 根目录快捷脚本
 pnpm test:server
-# pnpm eval:retrieval           # Phase 1 接入后可用
+pnpm eval:retrieval
+pnpm eval:ci
 ```
 
 ## 硬约束
@@ -66,9 +69,9 @@ pnpm test:server
 - **不提交** `.env`、API Key、模型 Key。
 - **文件尽量 <500 行**；改 `ai-stream.service.ts` 前先把工具定义拆到 `ai/tools/`。
 - **只改本次接缝涉及的模块**；不要顺手重构 30k 行平台。
-- 工作区有 163 个未跟踪文件（含 library / observability / eval 等新模块）和 18 个
-  `tsc` 错误，是待接完的优化资产；先接完再改，不要直接删。`git stash list` 当前为空，
-  不要再按 `stash@{0}` 找改动。
+- 163 个未跟踪文件已分批提交为 WIP；新模块仍可能没注册到 `AppModule` 或没有对应表，
+  改之前先确认依赖是否接完，不要直接删。`git stash list` 当前为空，不要再按
+  `stash@{0}` 找改动。
 
 ## 改完代码后：判断要不要回写文档
 

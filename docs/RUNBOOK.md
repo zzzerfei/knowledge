@@ -1,18 +1,18 @@
 # 运行手册（RUNBOOK）
 
 > 面向本地开发与演示。设计背景见 [AI 友好设计](specs/2026-12-08-ai-friendly-design.md)。
-> 标了 **Phase 1 / Phase 2** 的命令目前还没接好，先按“当前可用”一节操作。
+> Phase 1 已恢复绿色；标了 **Phase 2** 的命令（migration / alias / DLQ）还没接好。
 
 ## 1. 状态
 
 | 能力 | 当前 | 目标 |
 | --- | --- | --- |
 | 本地基础设施 | `docker compose up -d` 可用 | 保留 |
-| 健康检查 | `GET /` 返回 hello | Phase 1：`GET /health` |
+| 健康检查 | `GET /health` 可用（存活探针） | Phase 2：依赖健康检查 |
 | 数据库迁移 | `init-scripts` 建表；`synchronize: false` | Phase 2：TypeORM migration |
 | 索引重建 | `scripts/reindex.ts` 可用 | Phase 2：alias + 版本索引 |
 | MQ 重试 / DLQ | 无；失败会丢任务 | Phase 2：幂等 + 3 次重试 + DLQ |
-| 检索评测 | `eval:rag` 可用；`eval:retrieval` / `eval:ci` 未接 | Phase 1：补脚本 |
+| 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | Phase 2：重跑 baseline |
 | trace | Langfuse 可选 | Phase 2：`trace_id` 贯穿 |
 | MCP | 无 | Phase 4：可选只读薄端点 |
 
@@ -65,7 +65,7 @@ pnpm --dir server start:dev
 curl http://localhost:3000/
 ```
 
-Phase 1 之后：
+当前健康检查（存活探针）：
 
 ```bash
 curl http://localhost:3000/health
@@ -183,7 +183,7 @@ pnpm --dir server dlq:replay --queue=rag.reindex.queue
 pnpm --dir server eval:rag
 ```
 
-### 7.2 Phase 1 接入后
+### 7.2 已接入命令
 
 ```bash
 pnpm --dir server eval:retrieval

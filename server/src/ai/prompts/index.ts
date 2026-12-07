@@ -1,0 +1,43 @@
+import { KB_ANSWER_AGENT_PROMPT } from "./agent-answer.prompt";
+import { KB_ANSWER_JSON_PROMPT } from "./chat-answer.prompt";
+import {
+  EVAL_COMPLETENESS_PROMPT,
+  EVAL_GROUNDEDNESS_PROMPT,
+  EVAL_REFUSAL_PROMPT,
+} from "./eval-judge.prompt";
+import {
+  buildExtractionSystemPrompt,
+  KG_EXTRACTION_PROMPT,
+} from "./kg-extraction.prompt";
+import { MEMORY_CLASSIFY_PROMPT } from "./long-memory.prompt";
+import {
+  INTENT_ROUTE_PROMPT,
+  QUERY_REWRITE_PROMPT,
+  RETRIEVE_GRADE_PROMPT,
+} from "./query-rewrite.prompt";
+
+export { appendDynamic, definePrompt, promptRef } from "./types";
+export type { PromptDefinition } from "./types";
+export { KB_ANSWER_AGENT_PROMPT, KB_ANSWER_JSON_PROMPT };
+export { INTENT_ROUTE_PROMPT, QUERY_REWRITE_PROMPT, RETRIEVE_GRADE_PROMPT };
+export { MEMORY_CLASSIFY_PROMPT };
+export { buildExtractionSystemPrompt, KG_EXTRACTION_PROMPT };
+export {
+  EVAL_COMPLETENESS_PROMPT,
+  EVAL_GROUNDEDNESS_PROMPT,
+  EVAL_REFUSAL_PROMPT,
+};
+
+/** 提示词清单：id → 定义，用于审计与按版本对比 */
+export const PROMPT_REGISTRY = {
+  [KB_ANSWER_AGENT_PROMPT.id]: KB_ANSWER_AGENT_PROMPT,
+  [KB_ANSWER_JSON_PROMPT.id]: KB_ANSWER_JSON_PROMPT,
+  [INTENT_ROUTE_PROMPT.id]: INTENT_ROUTE_PROMPT,
+  [RETRIEVE_GRADE_PROMPT.id]: RETRIEVE_GRADE_PROMPT,
+  [QUERY_REWRITE_PROMPT.id]: QUERY_REWRITE_PROMPT,
+  [MEMORY_CLASSIFY_PROMPT.id]: MEMORY_CLASSIFY_PROMPT,
+  [KG_EXTRACTION_PROMPT.id]: KG_EXTRACTION_PROMPT,
+  [EVAL_REFUSAL_PROMPT.id]: EVAL_REFUSAL_PROMPT,
+  [EVAL_COMPLETENESS_PROMPT.id]: EVAL_COMPLETENESS_PROMPT,
+  [EVAL_GROUNDEDNESS_PROMPT.id]: EVAL_GROUNDEDNESS_PROMPT,
+} as const;

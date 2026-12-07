@@ -6,11 +6,23 @@
 
 ## 开工前先读 project-guide
 
-任何与代码相关的任务，开工前先读 [docs/project-guide.md](docs/project-guide.md)。
-包括：写功能、改 bug、重构、加测试、调依赖、评审代码。
+任何与代码相关的任务，开工前先读 [docs/project-guide.md](docs/project-guide.md) 和
+[.agents/skills/project-guide/SKILL.md](.agents/skills/project-guide/SKILL.md)（或调用
+`project-guide` skill）。包括：写功能、改 bug、重构、加测试、调依赖、评审代码。
 
 这份项目不是 AI-native 模板的 Hono/Workers/D1 栈，而是旧知识库的 NestJS + TypeORM +
 ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准，不要套模板的栈。
+
+## 选流程
+
+| 任务 | 走哪个 skill |
+| --- | --- |
+| 大需求：改接口契约、跨多模块、要设计选择 | `ai-native-workflow` |
+| 小功能：现有组件能拼、无契约变更 | `feature-loop` |
+| bug：有复现步骤和预期结果 | `bugfix-loop` |
+
+三条都先读 `project-guide`；测试都走 `tdd`。skill 真身在 `.agents/skills/`，
+`.claude/skills` 是指向它的软链。
 
 ## 这个项目的现状
 

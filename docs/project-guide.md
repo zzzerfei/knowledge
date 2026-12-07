@@ -1,6 +1,7 @@
 # 项目指南
 
-> AI 和人都先读这一页。深度的模块说明在 [project-walkthrough.md](project-walkthrough.md)；
+> AI 开工前先读 `.agents/skills/project-guide/SKILL.md`（或调用 `project-guide` skill）；
+> 这份 docs 版本给人看。深度的模块说明在 [project-walkthrough.md](project-walkthrough.md)；
 > 当前改造计划在 [specs/2026-12-07-ai-friendly-refactor.md](specs/2026-12-07-ai-friendly-refactor.md)；
 > 设计评审稿在 [specs/2026-12-08-ai-friendly-design.md](specs/2026-12-08-ai-friendly-design.md)；
 > 评测与运行手册在 [EVAL.md](EVAL.md) / [RUNBOOK.md](RUNBOOK.md)。

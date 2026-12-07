@@ -1,0 +1,168 @@
+---
+name: project-guide
+description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、分层、命令、测试/评测、设计文档和当前阶段。任何与代码相关的任务开工前先读它；流程细节转 ai-native-workflow，测试细节转 tdd。
+---
+
+# Knowledge Hub 项目指南
+
+> 这是给 AI 和人的入口。仓库根目录的 `CLAUDE.md` / `AGENTS.md` 规定：
+> 任何与代码相关的任务，开工前先读这里。
+> 深层架构在 [docs/project-walkthrough.md](../../../docs/project-walkthrough.md)；
+> 设计与评测在 [docs/specs/2026-12-08-ai-friendly-design.md](../../../docs/specs/2026-12-08-ai-friendly-design.md)、
+> [docs/EVAL.md](../../../docs/EVAL.md)、[docs/RUNBOOK.md](../../../docs/RUNBOOK.md)。
+
+## 是什么
+
+面向团队内部的知识库：文档上传 → 解析 → 审核发布 → 分块 / 向量化 / ES 索引 / 图谱 →
+混合检索 + 精排 → Agentic RAG 引用问答 → 评测与可观测。
+
+当前不是重写，而是**在旧代码上补 AI 友好接缝**：测试、契约、迁移、索引生命周期、评测门禁。
+作品集主线只有一条：**上传 → 发布 → 检索 → 问答 → 引用 → 评测 → trace**。
+
+## 当前阶段（重要）
+
+- 分支：`feature/ai-friendly-refactor`。
+- Phase 0 设计已确认；Phase 1 正在恢复绿色。
+- 工作区已知：`tsc --noEmit` 有 18 个错误；`eval:retrieval` / `eval:ci` 脚本待补；
+  `run-eval-ci.ts` 引用了不存在的导出。
+- 已有 2 个真实 spec（44 个测试通过）；没有 API 契约 / E2E / OpenAPI。
+- 新模块（library / category / share / social / notification / version / observability /
+  telemetry）已入库但未全部接完；先接完再改，不要直接删。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 前端 | React 19 + Vite + Ant Design 6 + React Router |
+| 后端 | NestJS 11 + TypeORM + Mongoose |
+| 元数据 | PostgreSQL |
+| 正文 | MongoDB |
+| 检索 | Elasticsearch 8 + IK（BM25 + dense_vector） |
+| 图谱 | Neo4j（可选分支） |
+| 队列 | RabbitMQ |
+| 缓存 | Redis |
+| 对象存储 | RustFS（S3 兼容） |
+| 模型 | DeepSeek / 通义 embedding / rerank（OpenAI 兼容） |
+
+**不要**套 AI-native 模板的 Workers/Hono/D1 运行时。模板借的是流程与文档结构，不是栈。
+
+## 目录
+
+```text
+client/src/
+  pages/        # 业务页 + admin 管理页
+  components/   # 图谱、文件图标、品牌等
+  api/          # 所有请求集中在这里
+server/src/
+  auth/ user/ team/          # JWT + 角色 + 权限码
+  document/                  # 文档 CRUD / 审核 / 解析
+  pipeline/                  # 分块、embedding、ES 索引、图谱抽取
+  ai/                        # 混合检索、Agentic RAG、记忆、prompts、评测
+  library/ category/ share/ social/ notification/ version/  # 新模块
+  search/ mq/ graph/ storage/ redis/ observability/ telemetry/
+server/scripts/              # seed 文档、语料、reindex
+server/migrations/           # SQL migration（Phase 2 接 TypeORM migration 流程）
+server/docker-compose.yml    # 本地基础设施
+docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
+```
+
+## 分层与硬约束
+
+**后端**：controller → service → repository。
+
+- `controller` 只做 HTTP：路由、Guard、状态码、DTO 入口。
+- `service` 写业务规则；**不 import HTTP 类型**（Request/Response/状态码）。
+- `repository` 是唯一访问数据库的地方；不把数据库行直接丢给 controller。
+- DTO 用 class-validator；新接口补 Swagger。
+- 新表/新字段走 migration；不依赖 TypeORM `synchronize`。
+- 外部模型 / MinerU 在测试里 fake；真实调用只进评测流水线 / nightly。
+- 文件尽量 <500 行；大文件先拆职责再加分支。
+- 只改本次接缝涉及的模块；不要顺手重构 30k 行平台。
+
+**前端**：页面 / 组件 / `client/src/api/` 请求层。请求集中在 `client/src/api/`，
+不要在页面里散落 fetch。
+
+## 命令
+
+```bash
+# 基础设施
+cd server && cp .env.example .env && docker compose up -d
+
+# 后端
+pnpm --dir server start:dev        # :3000
+pnpm --dir server test             # Jest，当前 2 个 spec / 44 tests
+pnpm --dir server test:e2e
+pnpm --dir server eval:rag         # 当前可用
+# Phase 1 接入：eval:retrieval / eval:ci
+
+# 前端
+pnpm --dir client dev              # :5173，/api 代理到 3000
+pnpm --dir client build
+
+# 根目录快捷脚本
+pnpm test:server
+```
+
+## 测试与评测
+
+| 层 | 位置 | 命令 |
+| --- | --- | --- |
+| ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
+| ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
+| ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
+| ④ E2E | Playwright（Phase 2） | `pnpm test:e2e`（待接） |
+| 评测门禁 | `eval:retrieval` / `eval:ci`（Phase 1） | 见 [EVAL.md](../../../docs/EVAL.md) |
+
+评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
+细节见 [tdd skill](../tdd/SKILL.md)。
+
+## 设计文档
+
+- [AI 友好设计（作品集版）](../../../docs/specs/2026-12-08-ai-friendly-design.md)
+- [ADR 0001–0007](../../../docs/adr/)
+- [评测指南](../../../docs/EVAL.md) / [运行手册](../../../docs/RUNBOOK.md)
+- [旧改造计划（历史）](../../../docs/specs/2026-12-07-ai-friendly-refactor.md)
+
+## 选流程
+
+| 任务 | 走哪个 skill |
+| --- | --- |
+| 大需求：改接口契约、跨多模块、要设计选择 | `ai-native-workflow` |
+| 小功能：现有组件能拼、无契约变更 | `feature-loop` |
+| bug：有复现步骤和预期结果 | `bugfix-loop` |
+
+三条都先读本 skill；测试都走 `tdd`。
+
+## 按任务必读
+
+| 任务 | 必读 |
+| --- | --- |
+| 前端页面 / 组件 | 本页「分层与硬约束」+ `client/src/api/` |
+| 后端接口 / 数据表 / 业务规则 | 本页 + [设计 spec](../../../docs/specs/2026-12-08-ai-friendly-design.md) |
+| 写测试 / 改测试 | [tdd skill](../tdd/SKILL.md) |
+| 检索 / 分块 / 模型 | [EVAL.md](../../../docs/EVAL.md) |
+| 发布 / 排障 / 回滚 | [RUNBOOK.md](../../../docs/RUNBOOK.md) |
+| 选流程 | [ai-native-workflow](../ai-native-workflow/SKILL.md) |
+
+## 改完代码后：判断要不要回写文档
+
+命中任一信号就考虑更新文档：
+
+- 加了一层 / 改了分层职责 / 挪了目录；
+- 引入或移除依赖，尤其带架构含义的；
+- 改了命令（package.json scripts）；
+- 踩到上游文档与实际不符的坑；
+- 改了表结构、接口契约、跨端共享类型；
+- 现有文档因这次改动变得不准确。
+
+**更新文档前先跟用户确认**：写什么、写到哪个文件、为什么值得写。
+修正已经写错的内容例外，直接改并说明。
+
+## 当前已知坑
+
+- 没有 OpenAPI；前端 `types.ts` 手写，会漂移。
+- MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
+- ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
+- `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
+- 工作区 163 个未跟踪文件已提交为 WIP；Phase 1 接完前不要假设它们能跑。
+- `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

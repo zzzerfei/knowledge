@@ -14,8 +14,9 @@
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
 当前阶段：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）、5（shared / OpenAPI /
-CI）、6a（ES 索引 alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）已提交；
-BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；TypeORM migration 后置。
+CI）、6a（ES 索引 alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、6c（TypeORM
+migration）已提交；BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；
+6d 评测 / 6e 部署待做。
 
 ## 技术栈
 
@@ -47,6 +48,8 @@ apps/api/src/
   search/ mq/ graph/ storage/ redis/ observability/
 apps/api/scripts/              # seed 文档、语料、reindex、ES alias 迁移、DLQ 重放
 apps/api/init-scripts/         # PostgreSQL 建表与预置数据
+apps/api/migrations/           # 存量 SQL，由 TypeORM migration 执行
+apps/api/src/database/         # DataSource、实体清单、TypeORM migration 类
 apps/api/docker-compose.yml    # 本地基础设施
 packages/shared/src/           # 生成 API 类型 + 跨端角色/权限/状态常量
 scripts/                       # CI 辅助（500 行门禁等）
@@ -79,6 +82,10 @@ pnpm --dir apps/api eval:retrieval   # 检索消融
 pnpm --dir apps/api eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
 pnpm --dir apps/api es:aliases:migrate  # 旧 concrete ES 索引 → v0/v1 + alias；先停 API
 pnpm --dir apps/api dlq:replay -- --queue=all  # 重放 DLQ；queue 可 all/rag/search/kg
+pnpm --dir apps/api migration:show   # 查看已执行 / 待执行 migration
+pnpm --dir apps/api migration:run    # 执行 migration（新环境 + 旧环境升级）
+pnpm --dir apps/api migration:revert # 回滚最后一个；基线会清空业务表，仅测试库
+pnpm --dir apps/api migration:test   # 临时空库跑 run / revert / 重跑，需要本地 PG
 pnpm eval:cases:export               # 反馈用例导出为版本化 JSON
 
 # 前端
@@ -160,16 +167,18 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
   新版本，需要重建后补索引。
 - MQ 已有 `messageId` 幂等、3 次重试和 DLQ；重放用 `dlq:replay`。DLQ 是显式投递，
   没配 broker DLX；发布时 MQ 不可用仍靠重建脚本补偿。
+- migration 基线执行当前 `init.sql`（含本地预置账号）；新表 / 字段要同时改 `init.sql`
+  和新增 migration。回滚基线会清空业务表，只在空库 / 测试库执行。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。
 - 前端 `types.ts` 仍是手写存量；新增 / 修改接口优先用 `@knowledge-hub/shared` 生成类型。
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b 已提交：`tsc` 0、113 单测、
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c 已提交：`tsc` 0、113 单测、
   38 e2e、client 构建通过；BOT-1/2/7/9/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
   正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问；ES 别名已迁移并支持重建 /
-  回滚；MQ 已有幂等 / 重试 / DLQ / 重放。
+  回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库测试。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。

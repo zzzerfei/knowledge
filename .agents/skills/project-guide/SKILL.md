@@ -35,9 +35,11 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   `es:aliases:migrate`、系统状态页别名维度、BOT-9。
 - **阶段 B 批次 6b 已提交**：MQ `messageId` 幂等、3 次指数退避重试、`*.dlq`、
   `dlq:replay` 重放、状态页 DLQ 积压。
+- **阶段 B 批次 6c 已提交**：TypeORM DataSource、基线 + 5 个存量 migration、
+  `migration:run / revert / show`、空库 `migration:test`。
 - 验证：`tsc` 0 错误；113 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
   BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；根 `pnpm build` 通过。
-- 后续 TypeORM migration 后置。
+- 后续 6d 评测 / 6e 部署。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
 
@@ -73,7 +75,8 @@ apps/api/src/
   library/ category/ share/ social/ notification/ version/  # 新模块
   search/ mq/ graph/ storage/ redis/ observability/ telemetry/
 apps/api/scripts/              # seed 文档、语料、reindex、ES alias 迁移、DLQ 重放
-apps/api/migrations/           # SQL migration（Phase 2 接 TypeORM migration 流程）
+apps/api/migrations/           # 存量 SQL，由 TypeORM migration 执行
+apps/api/src/database/         # DataSource、实体清单、migration 类
 apps/api/docker-compose.yml    # 本地基础设施
 docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 ```
@@ -86,7 +89,8 @@ docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 - `service` 写业务规则；**不 import HTTP 类型**（Request/Response/状态码）。
 - `repository` 是唯一访问数据库的地方；不把数据库行直接丢给 controller。
 - DTO 用 class-validator；新接口补 Swagger。
-- 新表/新字段走 migration；不依赖 TypeORM `synchronize`。
+- 新表/新字段走 migration；不依赖 TypeORM `synchronize`。`init.sql` 与 migration
+  必须同步，新环境两条路建出的结构要一致。
 - ES 读写只走别名 `kh_chunk` / `kh_document`，实际版本是 `_vN`；重建写新版本，
   成功后原子切别名，失败保留旧版本。不要直接写固定索引名。
 - MQ 消息必须带 `messageId`；消费要保持幂等，失败会自动重试 3 次后进 `*.dlq`。
@@ -116,6 +120,10 @@ pnpm --dir apps/api eval:retrieval   # 检索消融
 pnpm --dir apps/api eval:ci          # 回归门禁（需基础设施）
 pnpm --dir apps/api es:aliases:migrate  # 旧 concrete 索引 → v0/v1 + alias；先停 API
 pnpm --dir apps/api dlq:replay -- --queue=all  # 重放 DLQ；queue 可 all/rag/search/kg
+pnpm --dir apps/api migration:show   # 查看 migration 状态
+pnpm --dir apps/api migration:run    # 执行 migration
+pnpm --dir apps/api migration:revert # 回滚最后一个；基线会清空业务表，仅测试库
+pnpm --dir apps/api migration:test   # 临时空库跑 run / revert / 重跑
 pnpm eval:cases:export               # 反馈用例导出
 
 # 前端
@@ -196,8 +204,10 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 - 前端存量 `types.ts` 仍手写；新增 / 修改接口优先用 `packages/shared` 生成类型。
 - MQ 已有 `messageId` 幂等、3 次重试和 DLQ；重放用 `dlq:replay`。DLQ 是显式投递，
   没配 broker DLX；发布时 MQ 不可用仍靠重建脚本补偿。
+- migration 基线执行当前 `init.sql`（含本地预置账号）；回滚基线会清空业务表，
+  只在空库 / 测试库执行。
 - 重建锁是单实例内存锁；多实例要换 Redis 锁。重建窗口内的新写入不会进新版本。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b 已提交；BOT-1/2/7/9/10 已通过；
+- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b / 6c 已提交；BOT-1/2/7/9/10 已通过；
   `telemetry` / `social` 等新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

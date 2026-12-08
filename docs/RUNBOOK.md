@@ -1,7 +1,7 @@
 # 运行手册（RUNBOOK）
 
 > 面向本地开发与演示。设计背景见 [AI 友好设计](specs/2026-12-08-ai-friendly-design.md)。
-> 索引 alias / 重建 / 回滚、MQ 幂等 / 重试 / DLQ 已接好；TypeORM migration 还没接。
+> 索引 alias / 重建 / 回滚、MQ 幂等 / 重试 / DLQ、TypeORM migration 已接好；部署编排待做。
 
 ## 1. 状态
 
@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 本地基础设施 | `docker compose up -d` 可用 | 保留 |
 | 健康检查 | `GET /health` + `GET /ready`（PG / ES / Redis 关键依赖） | 保留 |
-| 数据库迁移 | `init-scripts` 建表；`synchronize: false` | TypeORM migration 待接 |
+| 数据库迁移 | `init-scripts` 建表 + TypeORM `migration:run/revert/show`；`synchronize: false` | 保留 |
 | 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
 | MQ 重试 / DLQ | `messageId` 幂等 + 3 次重试 + `*.dlq` + `dlq:replay` | 多实例消费 / 监控告警 |
 | 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | 重跑 baseline |
@@ -95,24 +95,31 @@ docker compose down -v       # 危险：删除所有卷和本地数据
 
 ## 4. 数据库迁移
 
-### 4.1 当前
+### 4.1 两个入口
 
-- `synchronize: false`；表结构由 `apps/api/init-scripts/` 初始化。
-- 新增字段 / 表必须先写 SQL 或 migration，不能依赖 `synchronize`。
+- 全新环境：Docker 首次启动会执行 `apps/api/init-scripts/postgresql/init.sql`；
+  也可以只跑 `migration:run`，基线 migration 会执行同一份幂等 SQL。
+- 旧环境升级：`migration:run`；存量 5 个 SQL migration 已纳入流程。
+- `synchronize: false`，应用启动不会自动改表。
 
-### 4.2 待接入：TypeORM migration（批次 6c）
+### 4.2 命令
 
 ```bash
+pnpm --dir apps/api migration:show    # [X] 已执行 / [ ] 待执行
 pnpm --dir apps/api migration:run
-pnpm --dir apps/api migration:revert
-pnpm --dir apps/api migration:show
+pnpm --dir apps/api migration:revert  # 只回滚最后一个
+pnpm --dir apps/api migration:test    # 临时空库跑 run / revert / 重跑，需要本地 PG
 ```
 
-规则：
+`migration:test` 会创建 `kh_migration_test` 临时库，验证空库 6 个 migration、19 张业务表、
+全部 revert 后重跑，最后删库。
 
-- 新表 / 新字段一律走 migration。
+### 4.3 规则
+
+- 新表 / 新字段一律新增 migration，同时更新 `init.sql`，保持两边结构一致。
 - 迁移顺序：expand（加字段 / 表）→ 回填 → contract（删旧字段）。
-- 回滚前先备份；不要在有写入时直接 revert。
+- `migration:revert` 到基线会清空全部业务表；只在空库 / 测试库执行，生产必须先备份。
+- 不要在有写入时直接 revert。
 
 ## 5. 索引重建
 
@@ -267,8 +274,9 @@ git revert <sha>
 
 ### 10.2 数据库
 
-- TypeORM migration 接入后：`pnpm --dir apps/api migration:revert`。
+- `pnpm --dir apps/api migration:revert` 回滚最后一个 migration。
 - 回滚前备份；expand → migrate → contract，避免一次性破坏性变更。
+- 回滚到基线会清空业务表，仅空库 / 测试库可做。
 
 ### 10.3 索引
 

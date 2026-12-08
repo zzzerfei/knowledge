@@ -1,8 +1,8 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b 已提交；索引 alias 与 MQ
-  可靠性已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；批次 6c–6e（migration /
-  评测 / 部署）待做
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c 已提交；索引 alias、
+  MQ 可靠性与 TypeORM migration 已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；
+  批次 6d–6e（评测 / 部署）待做
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -138,7 +138,7 @@ Playwright、CI。
 - **AC-20** MQ 消费可靠：消息带 `messageId`；consumer 幂等；失败最多重试 3 次，仍失败进 DLQ；提供重放命令；发布失败可用重建脚本补偿。〔覆盖 US-17〕
   - **怎么验**：后台测试 consumer 幂等 / 重试 / DLQ（fake MQ）；人工走查 RUNBOOK 的重放步骤。
 - **AC-21** 表结构变更走 TypeORM migration：现有 SQL migration 纳入流程；`migration:run` / `migration:revert` 可重复执行；不依赖 `synchronize`；新环境与旧环境结构一致。〔覆盖 US-18〕
-  - **怎么验**：后台测试在空库跑 migration；人工走查 init.sql 与 migration 的差异。
+  - **怎么验**：`pnpm --dir apps/api migration:test` 在临时空库跑 6 个 migration、核对 19 张表，再全部 revert 并重跑；人工走查 `init.sql` 与 migration 的差异。
 - **AC-22** 管理员能看到系统状态页：健康、库维度索引覆盖、队列积压、检索质量、gaps、trace；`ObservabilityModule` 已注册，页面有路由；普通用户 403；阶段 B 索引覆盖按 alias 维度展示。〔覆盖 US-14, US-15〕
   - **怎么验**：后台测试 `/admin/observability/*` 权限和返回结构；真实页面 BOT-10 管理员打开页面，阶段 B BOT-9 覆盖 alias 维度；普通用户 403。
 - **AC-23** 一次问答的 `trace_id` 贯穿意图、改写、召回、rerank、grader、生成；反馈记录带 `trace_id`；管理员能从反馈详情跳到 trace；阶段 B 补齐各阶段 span。〔覆盖 US-11, US-15〕
@@ -393,8 +393,8 @@ Playwright、CI。
 - **输入**：ES 索引、MQ consumer、SQL migration、eval baseline、docker-compose
 - **验收标准**：AC-11（B 部分）, AC-19, AC-20, AC-21, AC-22（B 部分）, AC-24
 - **交接物**：alias / reindex / rollback、DLQ 重放、migration 流程、新 baseline、反馈数据集、单机 compose、BOT-3/4/5/6/8/9
-- **进度（2026-12-08）**：6a（alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）已提交；
-  6c TypeORM migration、6d 数据 / 评测、6e 部署待做。
+- **进度（2026-12-08）**：6a（alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、
+  6c（TypeORM migration）已提交；6d 数据 / 评测、6e 部署待做。
 
 **批次 6a（阶段 B）：ES 索引 alias / 重建 / 回滚**
 
@@ -416,6 +416,16 @@ Playwright、CI。
   属性）；消费者用 Redis 抢占 + done 标记幂等，崩溃重投可接管；首次失败后重试 3 次
   （500 / 1000 / 2000ms），耗尽进入 `*.dlq`；`pnpm --dir apps/api dlq:replay -- --queue=all`
   重放；本机实测非法消息 4 次尝试后入 DLQ、重放后再次入 DLQ。
+
+**批次 6c（阶段 B）：TypeORM migration**
+
+- **Goal**：表结构变更可重复执行，新环境与旧环境同构
+- **验收标准**：AC-21
+- **交接物**：`data-source.ts`、`DATABASE_ENTITIES`、基线 + 5 个存量 SQL migration、
+  `migration:run` / `revert` / `show`、空库 `migration:test`
+- **状态（2026-12-08）**：已实施并提交（`a0e7c1b`）；基线 migration 执行幂等
+  `init.sql`，5 个存量 SQL 各自提供 up/down；`migration:test` 在临时库验证空库执行 6 个
+  迁移、19 张业务表、全部 revert 后重跑；本地库已执行并记录 6 个迁移。
 
 ## 不在范围内
 

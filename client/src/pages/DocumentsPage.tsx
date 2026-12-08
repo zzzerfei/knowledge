@@ -11,7 +11,6 @@ import {
   canWriteDocument,
   flattenCategories,
   formatTime,
-  visibilityMeta,
 } from '../utils'
 import { FileTypeIcon, fileTypeLabel } from '../components/FileTypeIcon'
 
@@ -79,7 +78,7 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
       <p className="kh-access-hint">
         {mine
           ? '这里是你创建的文档，包括草稿、待审核和已发布。'
-          : '列表只展示你能看的文档：公开、所在团队，以及自己写的。编辑 / 发布仅作者或管理员可用。'}
+          : '列表只展示你能看的文档：可读知识库里的已发布文档，以及自己写的。编辑 / 发布仅作者或管理员可用。'}
       </p>
       <Space style={{ marginBottom: 16 }} wrap>
         <Input
@@ -201,11 +200,11 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
             render: (s: number) => <Tag color={DOC_STATUS[s]?.color}>{DOC_STATUS[s]?.label}</Tag>,
           },
           {
-            title: '可见性',
-            width: 110,
+            title: '知识库',
+            width: 160,
             render: (_: unknown, row: DocumentItem) => {
-              const vis = visibilityMeta(row)
-              return <Tag color={vis.color}>{vis.label}</Tag>
+              const library = libraries.find((item) => item.id === row.libraryId)
+              return library?.name ?? '默认库'
             },
           },
           { title: '更新时间', dataIndex: 'updatedAt', width: 180, render: formatTime },

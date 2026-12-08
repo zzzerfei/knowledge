@@ -9,7 +9,7 @@ import { Button, Empty, Input, Pagination, Select, Space, Tag, message } from 'a
 import { categoryApi, libraryApi, searchApi } from '../api'
 import { ApiError } from '../api/client'
 import type { LibraryItem, SearchHit } from '../types'
-import { DOC_STATUS, flattenCategories, formatTime, safeHighlight, visibilityMeta } from '../utils'
+import { DOC_STATUS, flattenCategories, formatTime, safeHighlight } from '../utils'
 import { FileTypeIcon } from '../components/FileTypeIcon'
 
 export default function SearchPage() {
@@ -149,7 +149,7 @@ export default function SearchPage() {
         const snippet =
           hit.highlight.content[0] || hit.highlight.summary[0] || hit.summary || ''
         const statusMeta = hit.status != null ? DOC_STATUS[hit.status] : undefined
-        const vis = visibilityMeta(hit)
+        const libraryName = libraries.find((item) => item.id === hit.libraryId)?.name
         return (
           <div className="kh-hit" key={hit.id}>
             <div className="kh-hit-icon">
@@ -169,13 +169,13 @@ export default function SearchPage() {
               ) : null}
               <div className="kh-hit-meta">
                 <span>
-                  <FolderOutlined /> 来自文档库
+                  <FolderOutlined /> {libraryName ?? '默认知识库'}
                 </span>
                 <span>
                   <ClockCircleOutlined /> 更新时间: {formatTime(hit.publishTime)}
                 </span>
                 {statusMeta ? <Tag color={statusMeta.color}>{statusMeta.label}</Tag> : null}
-                <Tag color={vis.color}>{vis.label}</Tag>
+                <Tag color="blue">{libraryName ?? '默认库'}</Tag>
                 <Space size={4}>
                   {(hit.tags || '')
                     .split(',')

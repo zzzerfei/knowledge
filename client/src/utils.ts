@@ -41,13 +41,9 @@ export function canWriteDocument(
   return Boolean(doc.authorId && doc.authorId === user.userId)
 }
 
-export function visibilityMeta(doc: {
-  isPublic?: boolean | null
-  teamId?: string | null
-}) {
-  if (doc.isPublic) return { label: '公开', color: 'success' as const }
-  if (doc.teamId) return { label: '团队可见', color: 'blue' as const }
-  return { label: '仅自己', color: 'default' as const }
+export function visibilityMeta(doc: { libraryId?: string | null }) {
+  if (doc.libraryId) return { label: '知识库', color: 'blue' as const }
+  return { label: '默认库', color: 'default' as const }
 }
 
 export function flattenCategories(nodes: CategoryNode[], depth = 0): { id: string; name: string; label: string }[] {

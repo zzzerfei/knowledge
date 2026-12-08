@@ -170,6 +170,7 @@ async function approveIfPending(
 async function ensureDoc(
   ctx: APIRequestContext,
   admin: string,
+  reviewer: string,
   title: string,
   content: string,
   libraryId: string,
@@ -187,10 +188,10 @@ async function ensureDoc(
     }
     // status: 0 草稿 / 1 已发布 / 2 归档 / 3 待审核
     if (found.status === 3) {
-      await approveIfPending(ctx, admin, found.id);
+      await approveIfPending(ctx, reviewer, found.id);
     } else if (found.status !== 1) {
       await call(ctx, 'POST', `/documents/${found.id}/reviews/submit`, admin, {});
-      await approveIfPending(ctx, admin, found.id);
+      await approveIfPending(ctx, reviewer, found.id);
     }
     const final = await call(ctx, 'GET', `/documents/${found.id}`, admin);
     if (final.status !== 1) {
@@ -206,7 +207,7 @@ async function ensureDoc(
     status: 0,
   });
   await call(ctx, 'POST', `/documents/${created.id}/reviews/submit`, admin, {});
-  await approveIfPending(ctx, admin, created.id);
+  await approveIfPending(ctx, reviewer, created.id);
   const final = await call(ctx, 'GET', `/documents/${created.id}`, admin);
   if (final.status !== 1) {
     throw new Error(`BOT 文档未发布：${title}（status=${final.status}）`);
@@ -234,6 +235,7 @@ async function seedPhaseA(): Promise<SeedData> {
   const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
   try {
     const admin = await login(ctx, 'admin');
+    const reviewer = await login(ctx, 'reviewer');
     const teamA = await ensureTeam(ctx, admin, 'BOT 团队A', 'BOT_A');
     const teamB = await ensureTeam(ctx, admin, 'BOT 团队B', 'BOT_B');
     const userA = await ensureUser(ctx, admin, 'bot-a', 'BOT 成员 A');
@@ -248,6 +250,7 @@ async function seedPhaseA(): Promise<SeedData> {
     const docPublic = await ensureDoc(
       ctx,
       admin,
+      reviewer,
       'BOT 公开文档',
       '# BOT 公开文档\n\nBOT-PUBLIC-SECRET 公开给所有登录用户。',
       libPublic,
@@ -255,6 +258,7 @@ async function seedPhaseA(): Promise<SeedData> {
     const docA = await ensureDoc(
       ctx,
       admin,
+      reviewer,
       'BOT 团队A文档',
       '# BOT 团队A文档\n\nBOT-TEAM-A-SECRET 只给团队 A。',
       libA,
@@ -262,6 +266,7 @@ async function seedPhaseA(): Promise<SeedData> {
     const docB = await ensureDoc(
       ctx,
       admin,
+      reviewer,
       'BOT 团队B文档',
       '# BOT 团队B文档\n\nBOT-TEAM-B-SECRET 只给团队 B。',
       libB,

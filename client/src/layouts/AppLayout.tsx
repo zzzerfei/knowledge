@@ -7,6 +7,7 @@ import {
   CommentOutlined,
   DatabaseOutlined,
   FileTextOutlined,
+  FundOutlined,
   HomeOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -183,6 +184,7 @@ export default function AppLayout() {
           { key: '/admin/categories', icon: <ApartmentOutlined />, label: '分类管理' },
           { key: '/admin/notifications', icon: <BellOutlined />, label: '发送通知' },
           { key: '/admin/feedback', icon: <CommentOutlined />, label: '反馈处理' },
+          { key: '/admin/observability', icon: <FundOutlined />, label: '系统状态' },
         ],
       }
     }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Button,
   Drawer,
@@ -43,6 +44,7 @@ export default function FeedbackDetailDrawer({
   onUpdated,
   onCaseCreated,
 }: Props) {
+  const navigate = useNavigate()
   const [traceOpen, setTraceOpen] = useState(false)
   const [triageStatus, setTriageStatus] = useState<FeedbackStatus>('open')
   const [note, setNote] = useState('')
@@ -164,10 +166,22 @@ export default function FeedbackDetailDrawer({
             <div>
               <div className="kh-section-title">trace</div>
               {detail.traceId ? (
-                <Space>
+                <Space wrap>
                   <code>{detail.traceId}</code>
                   <Button size="small" onClick={() => setTraceOpen(true)}>
                     查看 trace
+                  </Button>
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      navigate(
+                        `/admin/observability?trace=${encodeURIComponent(
+                          detail.traceId!,
+                        )}`,
+                      )
+                    }
+                  >
+                    在观测页打开
                   </Button>
                 </Space>
               ) : (

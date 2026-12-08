@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button, Card, Space, Spin, Table, Tag, Tooltip, message } from "antd";
 import {
   ApartmentOutlined,
@@ -169,6 +170,8 @@ function pct(value: number | null | undefined) {
 }
 
 export default function ObservabilityPage() {
+  const [params] = useSearchParams();
+  const requestedTrace = params.get("trace");
   const [data, setData] = useState<ObservabilityOverview>();
   const [trend, setTrend] = useState<AiTrendItem[]>([]);
   const [trace, setTrace] = useState<ObservabilityTrace | null>(null);
@@ -193,7 +196,6 @@ export default function ObservabilityPage() {
         ]);
       setData(overview);
       setTrend(aiTrend);
-      setTrace(lastTrace);
       setLatestTrace(lastTrace);
       setQuality(qualityData);
       setGaps(gapRows);
@@ -225,6 +227,16 @@ export default function ObservabilityPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (requestedTrace) {
+      void openTrace(requestedTrace);
+      return;
+    }
+    if (latestTrace) setTrace(latestTrace);
+    // openTrace 只依赖 traceId，不需要进依赖数组
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedTrace, latestTrace]);
 
   async function rebuild(
     documentIds: string[],

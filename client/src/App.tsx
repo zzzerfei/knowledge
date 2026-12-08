@@ -23,6 +23,7 @@ import SharePage from './pages/SharePage'
 import NotificationsPage from './pages/NotificationsPage'
 import BroadcastPage from './pages/admin/BroadcastPage'
 import FeedbackAdminPage from './pages/admin/FeedbackAdminPage'
+import ObservabilityPage from './pages/admin/ObservabilityPage'
 import { can, isAdmin, isReviewer } from './utils'
 
 function Guard({ children }: { children: ReactNode }) {
@@ -179,6 +180,16 @@ export default function App() {
           element={
             isReviewer(user) ? (
               <FeedbackAdminPage />
+            ) : (
+              <Navigate to="/dashboard" replace />
+            )
+          }
+        />
+        <Route
+          path="admin/observability"
+          element={
+            isAdmin(user) ? (
+              <ObservabilityPage />
             ) : (
               <Navigate to="/dashboard" replace />
             )

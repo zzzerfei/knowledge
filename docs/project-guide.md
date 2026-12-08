@@ -13,9 +13,9 @@
 面向团队内部的知识库：文档上传/解析/审核发布 → 分块/向量化/ES 索引/Neo4j 图谱 →
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
-当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；BOT-1/2 已通过本机
-真实栈（`pnpm test:e2e:bot`，2 tests）；阶段 B（monorepo / OpenAPI / CI / 索引 alias /
-MQ / migration）后置。
+当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；批次 2（反馈闭环）
+已实施、待提交；BOT-1/2/7 已通过本机真实栈（`pnpm test:e2e:bot`，3 tests）；阶段 B
+（monorepo / OpenAPI / CI / 索引 alias / MQ / migration）后置。
 
 ## 技术栈
 
@@ -66,11 +66,12 @@ cd server && cp .env.example .env && docker compose up -d
 # 后端
 pnpm --dir server install
 pnpm --dir server start:dev        # :3000
-pnpm --dir server test             # Jest，rootDir=src；当前 4 个 .spec.ts / 66 tests
-pnpm --dir server test:e2e         # 当前 2 suites / 14 tests（含阶段 A API 契约）
+pnpm --dir server test             # Jest，rootDir=src；当前 7 个 .spec.ts / 85 tests
+pnpm --dir server test:e2e         # 当前 3 suites / 27 tests（含阶段 A API 契约）
 pnpm --dir server eval:rag         # 端到端实验
 pnpm --dir server eval:retrieval   # 检索消融
 pnpm --dir server eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
+pnpm --dir server eval:cases:export # 反馈用例导出为版本化 JSON
 
 # 前端
 pnpm --dir client install
@@ -82,6 +83,7 @@ pnpm test:server
 pnpm test:e2e:bot              # Playwright BOT；需要本地基础设施 + server/client
 pnpm eval:retrieval
 pnpm eval:ci
+pnpm eval:cases:export         # 反馈用例导出
 ```
 
 ## 分层
@@ -112,26 +114,28 @@ pnpm eval:ci
 
 ## 测试现状与目标
 
-现状：`server/src` 下有 4 个 `.spec.ts`（66 个测试通过），覆盖库可见性、LibraryService、
-检索指标和 `document-access`；`server/test` 有 2 个 e2e（14 个测试，含阶段 A API 契约）；
-前端没有组件测试，client 构建通过。
-`eval:retrieval` / `eval:ci` 脚本已接入并通过类型检查；真实运行需要基础设施和模型 Key。
+现状：`server/src` 下有 7 个 `.spec.ts`（85 个测试通过），覆盖库可见性、LibraryService、
+反馈映射/服务、检索指标和 `document-access`；`server/test` 有 3 个 e2e（27 个测试，含阶段 A
+库与反馈契约）；前端没有组件测试，client 构建通过。
+`eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本已接入并通过类型检查；真实运行需要
+基础设施和模型 Key。
 评测是独立的质量门禁，不是单测。
 
 目标（按 A/B 两阶段推进）：
 
-1. **纯函数/服务层**：继续补 `HybridRetrievalService` 的排序/过滤/去重和反馈用例映射。
-2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限；后续补问答和反馈接口。
+1. **纯函数/服务层**：反馈到评测用例的映射已补；继续补 `HybridRetrievalService` 的排序/过滤/去重。
+2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限、员工反馈、管理端处理 / 提升 /
+   用例列表；后续补问答接口和 OpenAPI。
 3. **E2E/BOT**：Playwright 主链路（登录 → 库 → 上传 → 发布 → 搜索 → 问答 → 引用 → 反馈）；
-   BOT-1/2 已通过本机真实栈；BOT-7/10 随阶段 A2/A3 补。
+   BOT-1/2/7 已通过本机真实栈；BOT-10 随阶段 A3 补。
 4. **评测门禁**：沿用 `eval:ci`；改检索/分块/模型必须跑；阶段 B 重跑 baseline。
 
 原则：外部模型和 MinerU 在测试里 fake；真实调用只进 nightly eval。
 
 ## 已知坑
 
-- 已有阶段 A 的库可见性纯函数 / service / API 契约测试；BOT-1/2 已通过本机真实栈
-  （`pnpm test:e2e:bot`，2 tests）；BOT-7/10 待 A2/A3；仍没有 OpenAPI。
+- 已有阶段 A 的库可见性、反馈闭环纯函数 / service / API 契约测试；BOT-1/2/7 已通过本机真实栈
+  （`pnpm test:e2e:bot`，3 tests）；BOT-10 待 A3；仍没有 OpenAPI。
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。
@@ -139,9 +143,10 @@ pnpm eval:ci
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1 已提交：`tsc` 0、66 单测、14 e2e、client 构建通过；BOT-1/2 已通过本机真实栈。
-- `library` 已注册到 `AppModule`；`observability` / `telemetry` / `social` 等仍可能没注册
-  或没有对应表；改动前先确认依赖是否接完。
+- 阶段 A 批次 1 已提交；批次 2 已实施待提交：`tsc` 0、85 单测、27 e2e、client 构建通过；
+  BOT-1/2/7 已通过本机真实栈。
+- `library` / `AiFeedbackService` 已注册到 `AppModule`；`observability` / `telemetry` /
+  `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。
 - `run-eval-ci.ts` 已修；评测命令以 [EVAL.md](EVAL.md) 的状态表为准。
 

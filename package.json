@@ -10,6 +10,7 @@
     "eval:retrieval": "pnpm --dir server eval:retrieval",
     "eval:rag": "pnpm --dir server eval:rag",
     "eval:ci": "pnpm --dir server eval:ci",
+    "eval:cases:export": "pnpm --dir server eval:cases:export",
     "build:client": "pnpm --dir client build",
     "lint:server": "pnpm --dir server lint"
   },

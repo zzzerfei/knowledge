@@ -24,10 +24,12 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
 
 - 分支：`feature/ai-friendly-refactor`。
 - **阶段 A 批次 1 已提交**：库级可见性 + 多团队关联 + 库级检索过滤 + API 契约测试。
-- 验证：`tsc` 0 错误；66 个单测 / 14 个 e2e 通过；client `tsc -b` / Vite 构建通过；
-  BOT-1/2 已通过本机真实栈（`pnpm test:e2e:bot`，2 tests）。
+- **阶段 A 批次 2 已实施、待提交**：反馈闭环（员工点赞/点踩、管理端处理、`kh_eval_case`、
+  导出命令、BOT-7）。
+- 验证：`tsc` 0 错误；85 个单测 / 27 个 e2e 通过；client `tsc -b` / Vite 构建通过；
+  BOT-1/2/7 已通过本机真实栈（`pnpm test:e2e:bot`，3 tests）。
 - 阶段 B（monorepo / OpenAPI / CI / 索引 alias / MQ DLQ / migration）后置。
-- 新模块：`library` 已注册到 `AppModule`；`observability` / `telemetry` / `social` 等
+- `library` / `AiFeedbackService` 已注册；`observability` / `telemetry` / `social` 等
   仍可能没注册或没有对应表，改之前先确认依赖接完。
 
 ## 技术栈
@@ -91,11 +93,12 @@ cd server && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm --dir server start:dev        # :3000
-pnpm --dir server test             # Jest，当前 4 个 spec / 66 tests
-pnpm --dir server test:e2e         # 当前 2 suites / 14 tests（含阶段 A API 契约）
+pnpm --dir server test             # Jest，当前 7 个 spec / 85 tests
+pnpm --dir server test:e2e         # 当前 3 suites / 27 tests（含阶段 A API 契约）
 pnpm --dir server eval:rag         # 端到端实验
 pnpm --dir server eval:retrieval   # 检索消融
 pnpm --dir server eval:ci          # 回归门禁（需基础设施）
+pnpm --dir server eval:cases:export # 反馈用例导出
 
 # 前端
 pnpm --dir client dev              # :5173，/api 代理到 3000
@@ -113,7 +116,7 @@ pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 +
 | ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
 | ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
 | ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
-| ④ E2E / BOT | Playwright（BOT-1/2 已通过；7/10 待 A2/A3；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
+| ④ E2E / BOT | Playwright（BOT-1/2/7 已通过；10 待 A3；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
@@ -168,5 +171,6 @@ pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 +
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 阶段 A 批次 1 已提交；BOT-1/2 已通过本机真实栈；BOT-7/10 待 A2/A3。新模块仍可能没注册或没建表，不要假设它们能跑。
+- 阶段 A 批次 1 已提交、批次 2 已实施待提交；BOT-1/2/7 已通过本机真实栈；BOT-10 待 A3。
+  `observability` / `telemetry` / `social` 等新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

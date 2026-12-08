@@ -12,9 +12,10 @@
 | 端到端 judge | 已有：`server/src/ai/eval/evaluators.ts` |
 | baseline | 已有：`server/eval-baseline.json`、`server/eval-baseline-tech.json` |
 | 门禁纯函数 | 已有：`server/src/ai/eval/gate.ts` |
-| `eval:retrieval` / `eval:ci` 脚本 | 已接入 `server/package.json` |
-| `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed |
-| 当前工作区 | Phase 1 已恢复绿色：`tsc` 0、44 个测试、client 构建通过；baseline 仍是旧 git SHA |
+| `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `server/package.json` |
+| `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
+| 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载 |
+| 当前工作区 | 阶段 A 批次 2：`tsc` 0、85 个单测 / 27 个 e2e、client 构建通过；baseline 仍是旧 git SHA |
 
 现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
 需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。
@@ -28,7 +29,21 @@
 
 两套语料分开评测：混跑会让“同域干扰”失效，指标看着变好但没有意义。
 
-### 2.1 题目格式
+### 2.1 反馈用例（阶段 A 批次 2）
+
+管理员在 `/admin/feedback` 把点踩反馈提升为评测用例，写进 `kh_eval_case`；导出命令把
+工作集写成累积的 `server/eval-feedback-cases.json`（不存在时视为空）：
+
+```bash
+pnpm --dir server eval:cases:export
+```
+
+- 文件包含 `version` / `generatedAt` / `cases`，`cases` 是 `GoldenItem` 形态；
+- `eval:ci` 把它追加到端到端 golden 集；
+- `eval:retrieval` 把可答题并入 policy 检索集，数据集版本会带 `+feedback-N` 后缀；
+- 数据库只做工作流，评测读文件，保证结果可复现；阶段 B 再固化导出批次 / baseline。
+
+### 2.2 题目格式
 
 ```ts
 type RetrievalItem = {
@@ -50,7 +65,7 @@ type RetrievalItem = {
 标题必须能在语料里解析成 `documentId`；找不到直接报错，不静默跳过——
 静默跳过只会得到好看的假指标。
 
-### 2.2 目标
+### 2.3 目标
 
 policy 扩到 50–100 题，覆盖：
 
@@ -168,6 +183,9 @@ pnpm --dir server eval:retrieval
 pnpm --dir server eval:ci
 pnpm --dir server eval:ci -- --suite=all
 pnpm --dir server eval:ci -- --update   # 确认口径后更新 baseline
+
+# 把管理端提升的反馈用例导出为版本化 JSON
+pnpm --dir server eval:cases:export
 ```
 
 `eval:ci` 需要真实 Postgres / ES / 模型 Key；不要放进单测或普通 CI。
@@ -202,5 +220,8 @@ pnpm --dir server eval:ci -- --update   # 确认口径后更新 baseline
 - `server/src/ai/eval/gate.ts`
 - `server/src/ai/eval/run-retrieval-benchmark.ts`
 - `server/src/ai/eval/run-eval-ci.ts`
+- `server/src/ai/eval/feedback-eval-cases.ts`
+- `server/src/ai/eval/export-feedback-cases.ts`
+- `server/eval-feedback-cases.json`（导出后生成）
 - `server/eval-baseline.json`
 - `server/eval-baseline-tech.json`

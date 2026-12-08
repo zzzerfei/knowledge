@@ -1,7 +1,7 @@
 # 项目规则
 
 > `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
-> 当前阶段：内部团队知识库阶段 A（批次 1 已提交：库级可见性 + 多团队 + API 契约）；
+> 当前阶段：内部团队知识库阶段 A（批次 1 已提交；批次 2 反馈闭环已实施、待提交）；
 > 阶段 B（monorepo / OpenAPI / CI / 索引 alias）后置；MCP 延后；
 > 分支 `feature/ai-friendly-refactor`；
 > 当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准。
@@ -29,10 +29,10 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 ## 这个项目的现状
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
-- 缺口：OpenAPI / TypeORM migration 流程还没有；BOT-1/2 已通过本机真实栈，BOT-7/10 待 A2/A3；
-  `ai-stream.service.ts` 等大文件难维护；MQ 无重试/DLQ。
-- 阶段 A 批次 1 已提交：`tsc` 0 错误、66 个单测 / 14 个 e2e 通过、client `tsc -b` /
-  Vite 构建通过；BOT-1/2 已通过本机真实栈（`pnpm test:e2e:bot`，2 tests）。
+- 缺口：OpenAPI / TypeORM migration 流程还没有；BOT-10 待 A3；`ai-stream.service.ts`
+  等大文件难维护；MQ 无重试/DLQ。
+- 阶段 A 批次 1 已提交；批次 2 已实施待提交：`tsc` 0 错误、85 个单测 / 27 个 e2e 通过、
+  client `tsc -b` / Vite 构建通过；BOT-1/2/7 已通过本机真实栈（`pnpm test:e2e:bot`，3 tests）。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
 - 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
@@ -47,11 +47,12 @@ cd server && docker compose up -d
 
 # 后端
 pnpm --dir server start:dev
-pnpm --dir server test          # Jest，rootDir=src，当前 4 个 .spec.ts / 66 tests
-pnpm --dir server test:e2e
+pnpm --dir server test          # Jest，rootDir=src，当前 7 个 .spec.ts / 85 tests
+pnpm --dir server test:e2e      # 当前 3 suites / 27 tests
 pnpm --dir server eval:rag      # 端到端实验
 pnpm --dir server eval:retrieval
 pnpm --dir server eval:ci       # 需要真实 Postgres / ES / 模型 Key
+pnpm --dir server eval:cases:export # 反馈用例导出
 
 # 前端
 pnpm --dir client dev           # :5173
@@ -62,6 +63,7 @@ pnpm test:server
 pnpm test:e2e:bot              # Playwright BOT；需要本地基础设施 + server/client
 pnpm eval:retrieval
 pnpm eval:ci
+pnpm eval:cases:export
 ```
 
 ## 硬约束

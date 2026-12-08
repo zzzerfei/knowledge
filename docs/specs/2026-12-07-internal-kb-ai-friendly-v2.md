@@ -1,6 +1,6 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1 已实施；BOT-1/2 已通过本机真实栈（2 tests）；批次 2/3 待做
+- 状态：阶段 A 批次 1 已提交；批次 2（反馈闭环）已实施，BOT-1/2/7 已通过本机真实栈（3 tests）；批次 3 待做
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -351,6 +351,9 @@ Playwright、CI。
 - **输入**：`kh_ai_feedback` 表、AiFeedbackService、AiMessageEntity、ObservabilityService 的反馈查询
 - **验收标准**：AC-7, AC-8, AC-9, AC-10, AC-11（A 部分）, AC-23（A 部分）
 - **交接物**：抽 `FeedbackRepository`；员工反馈接口与聊天按钮；管理端反馈页；`kh_eval_case`；导出命令；BOT-7
+- **状态（2026-12-08）**：已实施，待提交；`85` 单测 / `27` API 契约通过；BOT-1/2/7
+  在本机真实栈 3 tests 通过。反馈详情当前展示 trace_id、问题、回答、引用；完整阶段 span
+  随批次 3 观测页接入。
 
 **批次 3（阶段 A）：最小稳定性 + 主链路**
 

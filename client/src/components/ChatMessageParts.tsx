@@ -1,9 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { getToolName, isToolUIPart } from 'ai'
 import type { UIMessage } from 'ai'
+import { DislikeOutlined, LikeOutlined } from '@ant-design/icons'
+import { Button, Input, Popover, Space } from 'antd'
 import { AnswerMarkdown, SourceCiteList } from './SourceCiteList'
 import ForceGraph from './ForceGraph'
-import type { ChatSource, GraphViewEdge, GraphViewNode } from '../types'
+import type {
+  ChatSource,
+  FeedbackItem,
+  GraphViewEdge,
+  GraphViewNode,
+} from '../types'
 
 export type RetrieveHit = {
   index: number
@@ -165,14 +172,24 @@ export function ChatMessageParts({
   parts,
   role,
   showSources = true,
+  feedback,
+  onFeedback,
 }: {
   messageId: string
   parts: KhUIMessage['parts']
   role: KhUIMessage['role']
   showSources?: boolean
+  feedback?: FeedbackItem | null
+  onFeedback?: (
+    messageId: string,
+    rating: 1 | -1,
+    reason?: string,
+  ) => void | Promise<void>
 }) {
   const sources = citedSources(sourcesFromParts(parts), textFromParts(parts))
   const [activeCite, setActiveCite] = useState<number | null>(null)
+  const [reasonOpen, setReasonOpen] = useState(false)
+  const [reason, setReason] = useState('')
   const texts = parts.filter((part) => {
     if (part.type !== 'text' || !part.text) return false
     return Boolean(stripInternalToolJson(part.text))
@@ -227,6 +244,84 @@ export function ChatMessageParts({
           activeIndex={activeCite}
           onSelect={setActiveCite}
         />
+      ) : null}
+      {onFeedback ? (
+        <div className="kh-feedback">
+          <Space size={2}>
+            <Button
+              type={feedback?.rating === 1 ? 'primary' : 'text'}
+              size="small"
+              icon={<LikeOutlined />}
+              aria-label="点赞"
+              title="点赞"
+              onClick={() => void onFeedback(messageId, 1)}
+            />
+            <Popover
+              open={reasonOpen}
+              trigger="click"
+              placement="topLeft"
+              onOpenChange={(open) => {
+                setReasonOpen(open)
+                if (!open) setReason('')
+              }}
+              content={
+                <div className="kh-feedback-pop">
+                  <div className="kh-feedback-pop-title">哪里回答得不好？</div>
+                  <Input.TextArea
+                    value={reason}
+                    maxLength={200}
+                    autoSize={{ minRows: 2, maxRows: 4 }}
+                    placeholder="可选，例如：引用不完整、答非所问"
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                  <Space style={{ marginTop: 8, justifyContent: 'flex-end' }}>
+                    <Button size="small" onClick={() => setReasonOpen(false)}>
+                      取消
+                    </Button>
+                    <Button
+                      size="small"
+                      type="primary"
+                      danger
+                      onClick={() => {
+                        const text = reason.trim()
+                        setReasonOpen(false)
+                        setReason('')
+                        void onFeedback(messageId, -1, text || undefined)
+                      }}
+                    >
+                      提交
+                    </Button>
+                  </Space>
+                </div>
+              }
+            >
+              <Button
+                type={feedback?.rating === -1 ? 'primary' : 'text'}
+                danger={feedback?.rating === -1}
+                size="small"
+                icon={<DislikeOutlined />}
+                aria-label="点踩"
+                title="点踩"
+                onClick={() => {
+                  if (feedback?.rating === -1) {
+                    setReasonOpen(false)
+                    void onFeedback(messageId, -1)
+                    return
+                  }
+                  setReasonOpen(true)
+                }}
+              />
+            </Popover>
+          </Space>
+          {feedback?.rating ? (
+            <span className="kh-feedback-state">
+              {feedback.rating === 1 ? '已点赞' : '已点踩'}
+              {feedback.rating === -1 && feedback.reason
+                ? `：${feedback.reason}`
+                : ''}
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </>
   )

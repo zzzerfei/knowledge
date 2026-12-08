@@ -5,7 +5,7 @@ import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
 import { DeleteOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons'
 import { App, Button, Empty, Input, Space, Typography, message } from 'antd'
-import { aiApi } from '../api'
+import { aiApi, feedbackApi } from '../api'
 import { ApiError } from '../api/client'
 import { getAccessToken } from '../auth'
 import {
@@ -13,7 +13,7 @@ import {
   historyToUIMessages,
   type KhUIMessage,
 } from '../components/ChatMessageParts'
-import type { ChatMessage, ChatSession } from '../types'
+import type { ChatMessage, ChatSession, FeedbackItem } from '../types'
 import { formatTime } from '../utils'
 
 const CHAT_ID = 'kh-chat' // useChat 会话键，切页面时复用同一条流
@@ -25,9 +25,13 @@ export default function ChatPage() {
   const sessionId = params.get('session') || undefined
 
   const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [feedbackByMessage, setFeedbackByMessage] = useState<
+    Record<string, FeedbackItem>
+  >({})
   const [input, setInput] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const sessionIdRef = useRef(sessionId)
+  const lastSessionRef = useRef<string | undefined>(sessionId)
   const loadedSessionRef = useRef<string | undefined>(undefined)
   /** true 时流式输出自动滚到底；用户上滑后解开，避免抢滚动 */
   const pinBottomRef = useRef(true)
@@ -58,12 +62,17 @@ export default function ChatPage() {
     onData: (part) => {
       if (part.type !== 'data-session') return
       const nextId = part.data.sessionId
-      if (!nextId || nextId === sessionIdRef.current) return
+      if (!nextId) return
+      lastSessionRef.current = nextId
+      if (nextId === sessionIdRef.current) return
       loadedSessionRef.current = nextId
       navigate(`/chat?session=${nextId}`, { replace: true })
     },
     onFinish: () => {
       void loadSessions()
+      // 流结束后服务端才落库；稍后换回带数据库 ID 的消息，反馈按钮才能用
+      const sid = lastSessionRef.current || sessionIdRef.current
+      if (sid) window.setTimeout(() => void refreshPersisted(sid), 800)
     },
     onError: (err) => {
       message.error(err.message || '请求失败')
@@ -72,6 +81,8 @@ export default function ChatPage() {
 
   const streaming = status === 'submitted' || status === 'streaming'
   const busy = streaming
+  const streamingRef = useRef(false)
+  streamingRef.current = streaming
 
   async function loadSessions() {
     try {
@@ -79,6 +90,61 @@ export default function ChatPage() {
       setSessions(res.items)
     } catch {
       /* 列表失败不挡问答 */
+    }
+  }
+
+  async function loadFeedback(sessionId: string) {
+    try {
+      const rows = await feedbackApi.list(sessionId)
+      setFeedbackByMessage(
+        Object.fromEntries(rows.map((row) => [row.messageId, row])),
+      )
+    } catch {
+      // 新会话还没有反馈记录；不要影响问答
+      setFeedbackByMessage({})
+    }
+  }
+
+  async function refreshPersisted(sessionId: string, attempt = 0) {
+    // 用户可能已经发了下一问；不要用上一次落库结果覆盖正在流式的消息
+    if (streamingRef.current) return
+    try {
+      const rows = await aiApi.messages(sessionId)
+      const hasAssistant = rows.some((row) => row.role === 'assistant')
+      if (!hasAssistant && attempt < 4) {
+        window.setTimeout(
+          () => void refreshPersisted(sessionId, attempt + 1),
+          500,
+        )
+        return
+      }
+      if (rows.length) setMessages(historyToUIMessages(rows))
+      await loadFeedback(sessionId)
+    } catch {
+      // 落库有延迟或会话刚删；保留当前流式消息，等用户下次进入会话再回填
+    }
+  }
+
+  async function handleFeedback(
+    messageId: string,
+    rating: 1 | -1,
+    reason?: string,
+  ) {
+    const current = feedbackByMessage[messageId]
+    try {
+      if (current?.rating === rating) {
+        await feedbackApi.remove(messageId)
+        setFeedbackByMessage((prev) => {
+          const next = { ...prev }
+          delete next[messageId]
+          return next
+        })
+        return
+      }
+      const saved = await feedbackApi.upsert(messageId, rating, reason)
+      setFeedbackByMessage((prev) => ({ ...prev, [messageId]: saved }))
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : '反馈提交失败')
     }
   }
 
@@ -92,17 +158,20 @@ export default function ChatPage() {
       if (loadedSessionRef.current) {
         loadedSessionRef.current = undefined
         setMessages([])
+        setFeedbackByMessage({})
       }
       return
     }
     if (loadedSessionRef.current === sessionId) return
     let cancelled = false
-    loadedSessionRef.current = sessionId
+    lastSessionRef.current = sessionId
     aiApi
       .messages(sessionId)
       .then((rows: ChatMessage[]) => {
         if (cancelled) return
+        loadedSessionRef.current = sessionId
         setMessages(historyToUIMessages(rows))
+        void loadFeedback(sessionId)
       })
       .catch((err) => {
         if (!cancelled) {
@@ -114,7 +183,9 @@ export default function ChatPage() {
     return () => {
       cancelled = true
     }
-  }, [sessionId, streaming, navigate, setMessages])
+    // setMessages 在 useChat 内部可能每次渲染换引用，放进依赖会让请求被立刻取消
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, streaming, navigate])
 
   function gapToBottom(el: HTMLElement) {
     return el.scrollHeight - el.scrollTop - el.clientHeight
@@ -219,7 +290,9 @@ export default function ChatPage() {
     try {
       const created = await aiApi.createSession()
       loadedSessionRef.current = created.id
+      lastSessionRef.current = created.id
       setMessages([])
+      setFeedbackByMessage({})
       navigate(`/chat?session=${created.id}`)
       void loadSessions()
     } catch (err) {
@@ -245,7 +318,9 @@ export default function ChatPage() {
           await aiApi.removeSession(id)
           if (sessionId === id) {
             loadedSessionRef.current = undefined
+            lastSessionRef.current = undefined
             setMessages([])
+            setFeedbackByMessage({})
             navigate('/chat')
           }
           void loadSessions()
@@ -312,6 +387,10 @@ export default function ChatPage() {
                       parts={m.parts}
                       role={m.role}
                       showSources={!liveAssistant}
+                      feedback={
+                        liveAssistant ? undefined : feedbackByMessage[m.id]
+                      }
+                      onFeedback={liveAssistant ? undefined : handleFeedback}
                     />
                   </div>
                 )

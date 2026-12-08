@@ -329,6 +329,27 @@ body,
   min-width: 0;
 }
 
+.kh-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.kh-feedback-state {
+  font-size: 12px;
+  color: var(--kh-sub, #8c8c8c);
+}
+
+.kh-feedback-pop {
+  width: 260px;
+}
+
+.kh-feedback-pop-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
 .kh-md > *:first-child {
   margin-top: 0;
 }

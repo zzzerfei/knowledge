@@ -4,6 +4,7 @@ import {
   ApartmentOutlined,
   BellOutlined,
   ClusterOutlined,
+  CommentOutlined,
   DatabaseOutlined,
   FileTextOutlined,
   HomeOutlined,
@@ -72,6 +73,7 @@ export default function AppLayout() {
     if (location.pathname.startsWith('/graph')) return '/graph'
     if (location.pathname.startsWith('/profile')) return '/profile'
     if (location.pathname.startsWith('/notifications')) return '/notifications'
+    if (location.pathname.startsWith('/admin/feedback')) return '/admin/feedback'
     if (location.pathname.startsWith('/admin')) return '/admin'
     return '/dashboard'
   }, [location.pathname])
@@ -94,6 +96,13 @@ export default function AppLayout() {
     }
     if (can(user, 'profile')) {
       items.push({ key: '/profile', label: '个人中心', icon: <UserOutlined /> })
+    }
+    if (isReviewer(user)) {
+      items.push({
+        key: '/admin/feedback',
+        label: '反馈处理',
+        icon: <CommentOutlined />,
+      })
     }
     if (isAdmin(user)) {
       items.push({ key: '/admin/users', label: '系统管理', icon: <SettingOutlined /> })
@@ -152,6 +161,18 @@ export default function AppLayout() {
         items: [{ key: '/notifications', icon: <BellOutlined />, label: '全部通知' }],
       }
     }
+    if (topKey === '/admin/feedback') {
+      return {
+        title: '反馈处理',
+        items: [
+          {
+            key: '/admin/feedback',
+            icon: <CommentOutlined />,
+            label: '反馈处理',
+          },
+        ],
+      }
+    }
     if (topKey === '/admin') {
       return {
         title: '系统管理',
@@ -161,6 +182,7 @@ export default function AppLayout() {
           { key: '/admin/teams', icon: <TeamOutlined />, label: '团队管理' },
           { key: '/admin/categories', icon: <ApartmentOutlined />, label: '分类管理' },
           { key: '/admin/notifications', icon: <BellOutlined />, label: '发送通知' },
+          { key: '/admin/feedback', icon: <CommentOutlined />, label: '反馈处理' },
         ],
       }
     }

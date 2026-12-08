@@ -109,6 +109,56 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   sources?: ChatSource[] | null
+  traceId?: string | null
+  createdAt: string
+}
+
+export type FeedbackRating = 1 | -1
+export type FeedbackStatus = 'open' | 'triaged' | 'dismissed'
+
+export interface FeedbackItem {
+  messageId: string
+  rating: FeedbackRating
+  reason: string | null
+}
+
+export interface AdminFeedbackItem {
+  id: string
+  messageId: string
+  sessionId: string
+  traceId: string | null
+  rating: FeedbackRating
+  reason: string | null
+  status: FeedbackStatus
+  adminNote: string | null
+  handledBy: string | null
+  handledByName: string | null
+  handledAt: string | null
+  promotedCaseId: string | null
+  question: string | null
+  user: { username: string; realName: string }
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminFeedbackDetail extends AdminFeedbackItem {
+  answer: string | null
+  sources: ChatSource[] | null
+}
+
+export interface EvalCaseItem {
+  id: string
+  feedbackId: string
+  messageId: string
+  question: string
+  answer: string
+  answerable: boolean
+  goldDocTitles: string[]
+  keyPoints: string[]
+  mustNotContain: string[]
+  exportBatch: string | null
+  exportedAt: string | null
+  createdBy: string | null
   createdAt: string
 }
 

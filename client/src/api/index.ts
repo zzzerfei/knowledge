@@ -1,8 +1,12 @@
 import { del, get, patch, post, put, request } from './client'
 import type {
+  AdminFeedbackDetail,
+  AdminFeedbackItem,
   AiTrendItem,
   CategoryNode,
   ChatMessage,
+  EvalCaseItem,
+  FeedbackItem,
   ChatResult,
   ChatSession,
   ChunkHit,
@@ -156,6 +160,49 @@ export const aiApi = {
   renameSession: (id: string, title: string) =>
     patch<ChatSession>(`/ai/sessions/${id}`, { title }),
   removeSession: (id: string) => del<{ message: string }>(`/ai/sessions/${id}`),
+}
+
+export const feedbackApi = {
+  list: (sessionId: string) =>
+    get<FeedbackItem[]>(`/ai/sessions/${sessionId}/feedback`),
+  upsert: (messageId: string, rating: 1 | -1, reason?: string) =>
+    put<FeedbackItem>(`/ai/messages/${messageId}/feedback`, { rating, reason }),
+  remove: (messageId: string) =>
+    del<{ messageId: string; rating: null }>(
+      `/ai/messages/${messageId}/feedback`,
+    ),
+}
+
+function queryString(query: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export const adminFeedbackApi = {
+  page: (query: Record<string, string | number | undefined>) =>
+    get<PageResult<AdminFeedbackItem>>(`/admin/feedback${queryString(query)}`),
+  get: (id: string) => get<AdminFeedbackDetail>(`/admin/feedback/${id}`),
+  triage: (
+    id: string,
+    body: { status: 'open' | 'triaged' | 'dismissed'; adminNote?: string },
+  ) => patch<AdminFeedbackDetail>(`/admin/feedback/${id}`, body),
+  promote: (
+    id: string,
+    body: {
+      answerable: boolean
+      goldDocTitles?: string[]
+      keyPoints?: string[]
+      mustNotContain?: string[]
+    },
+  ) => post<EvalCaseItem>(`/admin/feedback/${id}/promote`, body),
+  cases: (page = 1, pageSize = 20) =>
+    get<PageResult<EvalCaseItem>>(
+      `/admin/eval-cases?page=${page}&pageSize=${pageSize}`,
+    ),
 }
 
 export const graphApi = {

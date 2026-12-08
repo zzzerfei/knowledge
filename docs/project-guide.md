@@ -13,8 +13,9 @@
 面向团队内部的知识库：文档上传/解析/审核发布 → 分块/向量化/ES 索引/Neo4j 图谱 →
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
-当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；BOT-1/2 与真实栈
-验证待起基础设施；阶段 B（monorepo / OpenAPI / CI / 索引 alias / MQ / migration）后置。
+当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；BOT-1/2 脚手架已接入
+（`pnpm test:e2e:bot`），待起基础设施做真实栈验证；阶段 B（monorepo / OpenAPI / CI /
+索引 alias / MQ / migration）后置。
 
 ## 技术栈
 
@@ -78,6 +79,7 @@ pnpm --dir client build
 
 # 根目录快捷脚本
 pnpm test:server
+pnpm test:e2e:bot              # Playwright BOT；需要本地基础设施 + server/client
 pnpm eval:retrieval
 pnpm eval:ci
 ```
@@ -128,7 +130,8 @@ pnpm eval:ci
 
 ## 已知坑
 
-- 已有阶段 A 的库可见性纯函数 / service / API 契约测试；仍没有 BOT、真实栈验证、OpenAPI。
+- 已有阶段 A 的库可见性纯函数 / service / API 契约测试；BOT-1/2 脚手架已接入
+  （`pnpm test:e2e:bot`），待真实栈跑通；仍没有 OpenAPI。
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。

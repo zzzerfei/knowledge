@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   expect,
   request as playwrightRequest,
@@ -21,6 +22,14 @@ type SeedData = {
   docPublic: string;
   docA: string;
   docB: string;
+};
+
+type FeedbackSeed = {
+  sessionId: string;
+  userMessageId: string;
+  assistantMessageId: string;
+  feedbackId: string;
+  traceId: string;
 };
 
 async function call(
@@ -310,6 +319,24 @@ async function uiLogin(page: Page, username: string): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
+/** BOT-7 前置：给 bot-a 造一条带 trace_id 的点踩反馈 */
+function seedBOTFeedback(docId: string): FeedbackSeed {
+  const stdout = execFileSync(
+    process.execPath,
+    ['server/scripts/seed-bot-feedback.mjs'],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        BOT_DOC_ID: docId,
+        BOT_DOC_TITLE: 'BOT 团队A文档',
+      },
+      encoding: 'utf8',
+    },
+  );
+  return JSON.parse(stdout.trim()) as FeedbackSeed;
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe('阶段 A BOT：库级可见性', () => {
@@ -368,5 +395,118 @@ test.describe('阶段 A BOT：库级可见性', () => {
       page.locator('.kh-hit', { hasText: 'BOT 团队A文档' }).first(),
     ).toBeVisible();
     await expect(page.locator('.kh-hit', { hasText: 'BOT 团队B文档' })).toHaveCount(0);
+  });
+
+  test('BOT-7 管理员处理点踩反馈并提升为评测用例', async ({
+    page,
+    browser,
+  }) => {
+    const feedback = seedBOTFeedback(seed.docA);
+
+    // AC-7：员工刷新会话后，按钮状态和点踩原因仍在
+    const userContext = await browser.newContext({ baseURL: WEB_URL });
+    const userPage = await userContext.newPage();
+    await uiLogin(userPage, 'bot-a');
+    await userPage.goto(`/chat?session=${feedback.sessionId}`);
+    await expect(userPage.getByText(/已点踩：/)).toBeVisible();
+    await userContext.close();
+
+    await uiLogin(page, 'admin');
+    await page.goto('/admin/feedback');
+
+    // 筛选低分，定位带 trace_id 的种子反馈
+    await page.getByTestId('feedback-rating-filter').click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: '点踩' })
+      .click();
+
+    const row = page.locator('tr', {
+      hasText: 'BOT 反馈：回答缺少团队文档引用',
+    });
+    await expect(row).toBeVisible();
+    await row.getByText('查看', { exact: true }).click();
+
+    const drawer = page.getByRole('dialog', { name: '反馈详情' });
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByText('BOT 反馈：上线灰度谁负责？'),
+    ).toBeVisible();
+    await expect(drawer.getByText('BOT 反馈回答：上线灰度由李明负责')).toBeVisible();
+    await expect(drawer.getByText('B***A')).toBeVisible();
+
+    // trace：批次 3 接完整 span，本批先验证 trace_id、问题、回答、引用都在
+    await drawer.getByRole('button', { name: '查看 trace' }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'trace' }).getByText(feedback.traceId),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 标记已处理并写备注
+    await drawer.getByTestId('feedback-triage-status').click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: '已处理' })
+      .click();
+    await drawer
+      .getByTestId('feedback-admin-note')
+      .locator('textarea')
+      .fill('已补充团队文档引用');
+    await drawer.getByRole('button', { name: '保存处理' }).click();
+    await expect(drawer.getByText('已处理', { exact: true }).first()).toBeVisible();
+
+    // 提升为评测用例
+    await drawer.getByTestId('feedback-gold-docs').click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: 'BOT 团队A文档' })
+      .click();
+    await drawer
+      .getByTestId('feedback-key-points')
+      .locator('input')
+      .fill('李明');
+    await drawer
+      .getByRole('button', { name: '提升为评测用例' })
+      .click();
+    await expect(drawer.getByText(/已提升：/)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: '评测用例' }).click();
+    await expect(
+      page
+        .getByRole('tabpanel', { name: '评测用例' })
+        .getByText('BOT 反馈：上线灰度谁负责？'),
+    ).toBeVisible();
+
+    // 刷新后状态和备注仍在
+    await page.reload();
+    await page.getByTestId('feedback-rating-filter').click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: '点踩' })
+      .click();
+    const refreshedRow = page.locator('tr', {
+      hasText: 'BOT 反馈：回答缺少团队文档引用',
+    });
+    await expect(refreshedRow).toBeVisible();
+    await expect(refreshedRow.getByText('已处理', { exact: true })).toBeVisible();
+    await refreshedRow.getByText('查看', { exact: true }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: '反馈详情' })
+        .getByText('已补充团队文档引用'),
+    ).toBeVisible();
+
+    // 普通用户不能访问管理端
+    const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
+    try {
+      const token = await login(ctx, 'bot-a');
+      const res = await ctx.get('/admin/feedback', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(res.status()).toBe(403);
+    } finally {
+      await ctx.dispose();
+    }
   });
 });

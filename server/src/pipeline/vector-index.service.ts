@@ -60,6 +60,12 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** 就绪探针用；ES 初始化失败或禁用时直接报不可用 */
+  async ping(): Promise<void> {
+    if (!this.es) throw new Error('Elasticsearch 未连接');
+    await this.es.ping();
+  }
+
   async onModuleDestroy() {
     await this.es?.close();
   }

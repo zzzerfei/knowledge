@@ -168,6 +168,13 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** 就绪探针用；RabbitMQ 是可选依赖，不因此让整个服务 503 */
+  async ping(): Promise<void> {
+    if (!this.enabled || !this.connection?.isConnected()) {
+      throw new Error('RabbitMQ 未连接');
+    }
+  }
+
   /** 三个业务队列的积压 / 消费者数；MQ 不可用时返回 null。 */
   async getQueueStats(): Promise<
     Array<{

@@ -27,6 +27,8 @@ import { StorageModule } from './storage/storage.module';
 import { SearchModule } from './search/search.module';
 import { AiModule } from './ai/ai.module';
 import { GraphModule } from './graph/graph.module';
+import { HealthModule } from './health/health.module';
+import { ObservabilityModule } from './observability/observability.module';
 import { AiSessionEntity } from './ai/entities/ai-session.entity';
 import { AiMessageEntity } from './ai/entities/ai-message.entity';
 import { AiFeedbackEntity } from './ai/entities/ai-feedback.entity';
@@ -101,6 +103,8 @@ import { EvalCaseEntity } from './ai/entities/eval-case.entity';
     SearchModule,
     AiModule,
     GraphModule,
+    HealthModule,
+    ObservabilityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

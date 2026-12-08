@@ -41,6 +41,11 @@ export class RedisService implements OnModuleDestroy {
     return this.client.incr(key);
   }
 
+  /** 就绪探针用；不读取业务 key */
+  async ping(): Promise<void> {
+    await this.client.ping();
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.client.quit();
   }

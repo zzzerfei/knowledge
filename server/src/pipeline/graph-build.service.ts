@@ -161,6 +161,12 @@ export class GraphBuildService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** 就绪探针用；Neo4j 是可选依赖，禁用 / 未连接时由 HealthService 标 degraded */
+  async ping(): Promise<void> {
+    if (!this.driver) throw new Error('Neo4j 未连接');
+    await this.driver.verifyConnectivity();
+  }
+
   async onModuleDestroy() {
     await this.driver?.close();
   }

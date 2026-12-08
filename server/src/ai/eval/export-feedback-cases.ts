@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import * as fs from 'fs';
+import * as path from 'path';
 import { AppModule } from '../../app.module';
 import { AiFeedbackService } from '../ai-feedback.service';
 import { feedbackToEvalCase } from '../feedback-case';
@@ -54,7 +55,9 @@ async function main() {
       generatedAt: new Date().toISOString(),
       cases,
     };
-    const file = feedbackCasePath();
+    // BOT / 本地演示可写到临时文件，避免把测试用例写进仓库数据集
+    const output = process.env.EVAL_FEEDBACK_CASES_OUT;
+    const file = output ? path.resolve(output) : feedbackCasePath();
     fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);
     await feedback.markExported(
       pending.map((item) => item.id),

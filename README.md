@@ -175,7 +175,7 @@ pnpm dev:web
 - 共享类型 / 常量：`packages/shared`
 - `pnpm openapi:generate`：生成 `packages/shared/openapi.json` 与 `src/api-types.d.ts`
 - `pnpm openapi:check`：CI 检查生成 diff
-- `pnpm lint` / `pnpm ci`：根 lint、类型、测试、构建、OpenAPI、500 行门禁
+- `pnpm lint` / `pnpm verify`：根 lint、类型、测试、构建、OpenAPI、500 行门禁
 
 ### 6. 验证
 
@@ -186,7 +186,7 @@ pnpm test:e2e
 pnpm build
 pnpm openapi:check
 pnpm check:file-size
-# 或一次跑完：pnpm ci
+# 或一次跑完：pnpm verify
 ```
 
 ### 预置账号

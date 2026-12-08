@@ -69,7 +69,7 @@ pnpm lint                         # ESLint + oxlint
 pnpm openapi:generate             # 生成 shared OpenAPI / API 类型
 pnpm openapi:check                # CI 检查生成 diff
 pnpm check:file-size              # 新增/修改文件 500 行门禁
-pnpm ci                           # 本地与 CI 同链路
+pnpm verify                           # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                 # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 pnpm eval:retrieval

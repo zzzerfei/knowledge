@@ -120,7 +120,7 @@ pnpm lint                            # ESLint + oxlint
 pnpm openapi:generate                # 生成 shared OpenAPI / API 类型
 pnpm openapi:check                   # CI 检查生成 diff
 pnpm check:file-size                 # 新增/修改文件 500 行门禁
-pnpm ci                              # 本地与 CI 同链路
+pnpm verify                              # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 ```
@@ -133,7 +133,7 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 | ② Service | `apps/api/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir apps/api test` |
 | ③ API 契约 | `apps/api/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir apps/api test:e2e` |
 | ④ E2E / BOT | Playwright（BOT-1/2/7/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
-| ⑤ 契约 / CI | `/openapi.json`、`packages/shared`、GitHub Actions | `pnpm openapi:check` + `pnpm ci` |
+| ⑤ 契约 / CI | `/openapi.json`、`packages/shared`、GitHub Actions | `pnpm openapi:check` + `pnpm verify` |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。

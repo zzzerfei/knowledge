@@ -90,7 +90,7 @@ pnpm lint                            # ESLint（后端 warning 基线）+ oxlint
 pnpm openapi:generate                # 生成 packages/shared/openapi.json + api-types.d.ts
 pnpm openapi:check                   # 生成后 git diff，CI 用
 pnpm check:file-size                 # 只检查新增 / 修改代码文件是否超 500 行
-pnpm ci                              # 本地跑与 CI 相同的验证链
+pnpm verify                              # 本地跑与 CI 相同的验证链
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 pnpm eval:retrieval

@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:bot": "sh -c 'if [ -d node_modules/.vite ]; then mv node_modules/.vite /tmp/kh-vite-cache-$(date +%s); fi; vite --port 5175 --strictPort'",
     "build": "tsc -b && vite build",
+    "build:bot": "sh -c 'if [ -d dist ]; then mv dist /tmp/kh-web-dist-$(date +%s); fi; tsc -b && vite build'",
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "preview": "vite preview"

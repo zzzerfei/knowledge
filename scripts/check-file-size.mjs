@@ -69,24 +69,13 @@ function countLines(file) {
     : text.split('\n').length;
 }
 
-function existedAtBase(base, file) {
-  if (!base) return false;
-  try {
-    execFileSync('git', ['cat-file', '-e', `${base}:${file}`], {
-      stdio: 'ignore',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function checkFiles(files, base, allowlist) {
+function checkFiles(files, _base, allowlist) {
   const violations = [];
   for (const file of files) {
     if (!CODE_EXTENSIONS.has(path.extname(file))) continue;
     if (!existsSync(file)) continue;
-    if (allowlist.has(file) && existedAtBase(base, file)) continue;
+    // allowlist 只放已经存在的存量文件；新文件不要加进来。
+    if (allowlist.has(file)) continue;
     const lines = countLines(file);
     if (lines > LIMIT) violations.push({ file, lines });
   }

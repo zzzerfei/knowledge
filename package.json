@@ -10,7 +10,7 @@
     "dev:client": "pnpm --dir apps/web dev",
     "infra:up": "cd apps/api && docker compose up -d",
     "infra:down": "cd apps/api && docker compose down",
-    "build": "pnpm --filter knowledge-hub-server build && pnpm --filter knowledge-hub-client build",
+    "build": "pnpm --filter knowledge-hub-server build:bot && pnpm --filter knowledge-hub-client build:bot",
     "build:client": "pnpm --dir apps/web build",
     "typecheck": "pnpm --filter knowledge-hub-server typecheck && pnpm --filter knowledge-hub-client typecheck",
     "lint": "pnpm --filter knowledge-hub-server lint && pnpm --filter knowledge-hub-client lint",
@@ -26,7 +26,7 @@
     "openapi:generate": "pnpm --dir apps/api openapi:generate && openapi-typescript packages/shared/openapi.json -o packages/shared/src/api-types.d.ts",
     "openapi:check": "pnpm openapi:generate && git diff --exit-code packages/shared",
     "check:file-size": "node scripts/check-file-size.mjs",
-    "ci": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm build && pnpm openapi:check && pnpm check:file-size"
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm build && pnpm openapi:check && pnpm check:file-size"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

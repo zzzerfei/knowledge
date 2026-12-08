@@ -1,6 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, request as playwrightRequest, test } from '@playwright/test';
 import {
   API_URL,
+  call,
   login,
   seedBOTFeedback,
   seedPhaseA,
@@ -251,5 +257,92 @@ test.describe('阶段 A BOT：库级可见性与反馈闭环', () => {
     } finally {
       await ctx.dispose();
     }
+  });
+
+  test('BOT-8 重复提升不产生重复用例，重复导出批次稳定', async ({
+    page,
+  }) => {
+    const feedback = seedBOTFeedback(seed.docPublic);
+    const expectation = {
+      answerable: true,
+      goldDocTitles: ['BOT 公开文档'],
+      keyPoints: ['BOT-PUBLIC-SECRET'],
+      mustNotContain: [],
+    };
+
+    // API 层重复提升：返回同一条用例
+    const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
+    try {
+      const admin = await login(ctx, 'admin');
+      const first = await call(
+        ctx,
+        'POST',
+        `/admin/feedback/${feedback.feedbackId}/promote`,
+        admin,
+        expectation,
+      );
+      const second = await call(
+        ctx,
+        'POST',
+        `/admin/feedback/${feedback.feedbackId}/promote`,
+        admin,
+        expectation,
+      );
+      expect(second.id).toBe(first.id);
+
+      const cases = await call(
+        ctx,
+        'GET',
+        '/admin/eval-cases?page=1&pageSize=100',
+        admin,
+      );
+      expect(
+        cases.items.filter(
+          (item: { feedbackId: string }) =>
+            item.feedbackId === feedback.feedbackId,
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await ctx.dispose();
+    }
+
+    // 页面评测用例列表能看到这条用例
+    await uiLogin(page, 'admin');
+    await page.goto('/admin/feedback');
+    await page.getByRole('tab', { name: '评测用例' }).click();
+    await expect(
+      page
+        .getByRole('tabpanel', { name: '评测用例' })
+        .getByText('BOT 反馈：上线灰度谁负责？'),
+    ).toBeVisible();
+
+    const output = path.join(os.tmpdir(), `kh-bot8-eval-${Date.now()}.json`);
+    const exportCases = () =>
+      execFileSync('pnpm', ['--dir', 'apps/api', 'eval:cases:export'], {
+        cwd: process.cwd(),
+        env: { ...process.env, EVAL_FEEDBACK_CASES_OUT: output },
+        encoding: 'utf8',
+        timeout: 120_000,
+      });
+
+    exportCases();
+    const firstRaw = readFileSync(output);
+    const firstPayload = JSON.parse(firstRaw.toString('utf8')) as {
+      version: string;
+      cases: Array<{ metadata: { id: string } }>;
+    };
+    expect(firstPayload.version).toMatch(/^\d{4}-\d{2}-\d{2}-\d+$/);
+    expect(firstPayload.cases.some((item) => item.metadata.id ===
+      `feedback-${feedback.feedbackId}`)).toBe(true);
+    const ids = firstPayload.cases.map((item) => item.metadata.id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    // 没有新用例时再次导出不重写文件，批次保持稳定
+    const firstHash = createHash('sha256').update(firstRaw).digest('hex');
+    exportCases();
+    const secondHash = createHash('sha256')
+      .update(readFileSync(output))
+      .digest('hex');
+    expect(secondHash).toBe(firstHash);
   });
 });

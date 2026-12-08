@@ -250,6 +250,23 @@ export async function waitForSearch(
   throw new Error(`搜索索引未就绪：${title}（keyword=${keyword}）`);
 }
 
+/** 等库重建真正切完别名，避免后续发布写进旧版本后被重建覆盖 */
+export async function waitForLibraryRebuild(
+  ctx: APIRequestContext,
+  admin: string,
+  libraryId: string,
+): Promise<void> {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const lib = await call(ctx, 'GET', `/libraries/${libraryId}`, admin);
+    if (lib.rebuildStatus === 'done') return;
+    if (lib.rebuildStatus === 'failed') {
+      throw new Error(`库重建失败：libraryId=${libraryId}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`库重建超时：libraryId=${libraryId}`);
+}
+
 export async function seedPhaseA(): Promise<SeedData> {
   const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
   try {
@@ -296,8 +313,12 @@ export async function seedPhaseA(): Promise<SeedData> {
       try {
         await call(ctx, 'POST', `/libraries/${libId}/reindex`, admin, {});
       } catch {
-        // 已在重建中时忽略，后面等待搜索索引即可
+        // 已在重建中时忽略，后面等状态即可
       }
+    }
+    // 三个库的重建是串行队列；等全部 done 再发布，避免新文档被后提交的版本覆盖
+    for (const libId of [libPublic, libA, libB]) {
+      await waitForLibraryRebuild(ctx, admin, libId);
     }
 
     await waitForSearch(ctx, admin, 'BOT-PUBLIC-SECRET', 'BOT 公开文档');

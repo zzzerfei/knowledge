@@ -1,0 +1,30 @@
+{
+  "version": "2026-12-08-1",
+  "generatedAt": "2026-12-08T15:08:02.880Z",
+  "cases": [
+    {
+      "input": {
+        "question": "上线前如何做金丝雀验证？"
+      },
+      "expectedOutput": {
+        "intent": "kb",
+        "requireRetrieve": true,
+        "forbidWeb": true,
+        "expectRefusal": false,
+        "relevantDocTitles": [
+          "生产环境变更与发布流程"
+        ],
+        "keyPoints": [
+          "预发环境",
+          "灰度"
+        ],
+        "mustNotContain": [],
+        "judgeGroundedness": true
+      },
+      "metadata": {
+        "id": "feedback-376198566017765376",
+        "suite": "feedback"
+      }
+    }
+  ]
+}

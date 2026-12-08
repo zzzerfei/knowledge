@@ -5,6 +5,7 @@ import {
 import { InjectEntityManager } from '@nestjs/typeorm';
 import { EntityManager } from 'typeorm';
 import { nextSnowflakeId } from '../common/snowflake-id';
+import { currentTraceId } from '../observability/trace-context';
 import { AiSessionEntity } from './entities/ai-session.entity';
 import { AiMessageEntity } from './entities/ai-message.entity';
 import type { ChatSource } from './chat.types';
@@ -101,6 +102,7 @@ export class ChatSessionService {
     question: string,
     answer: string,
     sources: ChatSource[],
+    traceId?: string,
   ) {
     const session = sessionId
       ? await this.getOwned(userId, sessionId)
@@ -112,11 +114,13 @@ export class ChatSessionService {
     session.updatedAt = new Date();
     await this.em.save(session);
 
+    const turnTraceId = traceId ?? currentTraceId() ?? null;
     const userMsg = this.em.create(AiMessageEntity, {
       id: nextSnowflakeId(),
       sessionId: session.id,
       role: 'user',
       content: question,
+      traceId: turnTraceId,
     });
     const assistantMsg = this.em.create(AiMessageEntity, {
       id: nextSnowflakeId(),
@@ -124,6 +128,7 @@ export class ChatSessionService {
       role: 'assistant',
       content: answer,
       sources: sources.length ? sources : null,
+      traceId: turnTraceId,
     });
     await this.em.save([userMsg, assistantMsg]);
     return session;

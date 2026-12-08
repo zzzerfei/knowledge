@@ -463,7 +463,12 @@ export class AiStreamService {
     };
   }
 
-  async streamChat(dto: ChatStreamDto, user: AuthUser, res: Response) {
+  async streamChat(
+    dto: ChatStreamDto,
+    user: AuthUser,
+    res: Response,
+    traceId?: string,
+  ) {
     const question = lastUserText(dto.messages);
     const topK = dto.topK ?? 5;
     let persistSessionId = dto.sessionId;
@@ -599,6 +604,7 @@ export class AiStreamService {
             question,
             finalAnswer,
             sources,
+            traceId,
           );
           await this.shortMemory.appendTurn(
             user.userId,

@@ -15,6 +15,8 @@ import { compareAgent, compareRetrieval, type GateViolation } from "./gate";
 import { resolveRetrievalDataset } from "./eval-datasets";
 import { AGENT_EVALUATOR_FNS } from "./evaluators";
 import { GOLDEN_DATASET } from "./golden-dataset";
+import { loadFeedbackEvalCases } from "./feedback-eval-cases";
+import type { GoldenItem } from "./eval.types";
 import {
   corpusStats,
   evalUser,
@@ -90,11 +92,14 @@ type AgentAggregate = {
   samples: number;
 };
 
-async function runAgentSuite(stream: AiStreamService): Promise<AgentAggregate> {
+async function runAgentSuite(
+  stream: AiStreamService,
+  items: GoldenItem[],
+): Promise<AgentAggregate> {
   const aggregate: AgentAggregate = { metrics: {}, samples: 0 };
   const user = evalUser();
 
-  for (const item of GOLDEN_DATASET) {
+  for (const item of items) {
     logger.log(`端到端评测：${item.metadata.id}`);
     const output = await stream.runForEval(
       item.input.question,
@@ -254,7 +259,14 @@ async function main() {
 
   if ((suite === "agent" || suite === "all") && dataset.supportsAgent) {
     const startedAt = Date.now();
-    const aggregate = await runAgentSuite(app.get(AiStreamService));
+    const feedbackCases = loadFeedbackEvalCases();
+    if (feedbackCases.length) {
+      console.log(`\n反馈用例：${feedbackCases.length} 条（来自 eval-feedback-cases.json）`);
+    }
+    const aggregate = await runAgentSuite(app.get(AiStreamService), [
+      ...GOLDEN_DATASET,
+      ...feedbackCases,
+    ]);
     printAgentTable(aggregate);
     logger.log(`端到端耗时 ${((Date.now() - startedAt) / 1000).toFixed(0)}s`);
     baseline.agent = {

@@ -25,6 +25,7 @@ import {
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PermissionCode } from '../common/constants/permissions';
+import { enterTrace, newTraceId } from '../observability/trace-context';
 import type { AuthUser } from '../auth/auth-user.interface';
 
 @Controller()
@@ -50,7 +51,11 @@ export class AiController {
   @Post('ai/chat')
   @RequirePermission(PermissionCode.search)
   chat(@Body() dto: ChatDto, @CurrentUser() user: AuthUser) {
-    return this.aiChat.chat(dto.content, dto.topK ?? 5, user, dto.sessionId);
+    const traceId = newTraceId();
+    enterTrace(traceId);
+    return this.aiChat.chat(dto.content, dto.topK ?? 5, user, dto.sessionId, {
+      traceId,
+    });
   }
 
   /**
@@ -64,7 +69,9 @@ export class AiController {
     @CurrentUser() user: AuthUser,
     @Res() res: Response,
   ) {
-    return this.aiStream.streamChat(dto, user, res);
+    const traceId = newTraceId();
+    enterTrace(traceId);
+    return this.aiStream.streamChat(dto, user, res, traceId);
   }
 
   @Get('ai/sessions')

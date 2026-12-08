@@ -161,7 +161,9 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO kh_permission (id, parent_id, permission_name, permission_code, permission_type, sort) VALUES
     (4000000000000000041, 4000000000000000023, '新增权限', 'system:permission:create', 2, 1),
     (4000000000000000042, 4000000000000000023, '编辑权限', 'system:permission:edit', 2, 2),
-    (4000000000000000043, 4000000000000000023, '删除权限', 'system:permission:delete', 2, 3)
+    (4000000000000000043, 4000000000000000023, '删除权限', 'system:permission:delete', 2, 3),
+    (4000000000000000051, 4000000000000000005, '反馈处理', 'feedback:manage', 2, 6),
+    (4000000000000000052, 4000000000000000005, '评测用例', 'eval:manage', 2, 7)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO kh_role_permission (id, role_id, permission_id) VALUES
@@ -175,7 +177,11 @@ INSERT INTO kh_role_permission (id, role_id, permission_id) VALUES
     (4100000000000000008, 2000000000000000003, 4000000000000000004),
     (4100000000000000009, 2000000000000000003, 4000000000000000013),
     (4100000000000000010, 2000000000000000003, 4000000000000000014),
-    (4100000000000000011, 2000000000000000002, 4000000000000000003)
+    (4100000000000000011, 2000000000000000002, 4000000000000000003),
+    (4100000000000000012, 2000000000000000001, 4000000000000000051),
+    (4100000000000000013, 2000000000000000001, 4000000000000000052),
+    (4100000000000000014, 2000000000000000002, 4000000000000000051),
+    (4100000000000000015, 2000000000000000002, 4000000000000000052)
 ON CONFLICT (id) DO NOTHING;
 
 -- ==================== 团队 ====================
@@ -252,12 +258,47 @@ CREATE TABLE IF NOT EXISTS kh_ai_feedback (
     user_id BIGINT NOT NULL,
     rating SMALLINT NOT NULL,
     reason VARCHAR(200),
+    status VARCHAR(16) NOT NULL DEFAULT 'open',
+    admin_note TEXT,
+    handled_by BIGINT,
+    handled_at TIMESTAMP,
+    promoted_case_id BIGINT,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
     UNIQUE (message_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_kh_ai_feedback_session
     ON kh_ai_feedback(session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_kh_ai_feedback_status
+    ON kh_ai_feedback(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_kh_ai_feedback_rating
+    ON kh_ai_feedback(rating, created_at);
+CREATE INDEX IF NOT EXISTS idx_kh_ai_feedback_trace
+    ON kh_ai_feedback(trace_id);
+
+-- ==================== 评测用例（反馈回流） ====================
+
+CREATE TABLE IF NOT EXISTS kh_eval_case (
+    id BIGINT PRIMARY KEY,
+    feedback_id BIGINT NOT NULL UNIQUE
+        REFERENCES kh_ai_feedback(id) ON DELETE CASCADE,
+    message_id BIGINT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    answerable BOOLEAN NOT NULL DEFAULT true,
+    gold_doc_titles JSONB NOT NULL DEFAULT '[]'::jsonb,
+    key_points JSONB NOT NULL DEFAULT '[]'::jsonb,
+    must_not_contain JSONB NOT NULL DEFAULT '[]'::jsonb,
+    export_batch VARCHAR(64),
+    exported_at TIMESTAMP,
+    created_by BIGINT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_kh_eval_case_export
+    ON kh_eval_case(export_batch, created_at);
+CREATE INDEX IF NOT EXISTS idx_kh_eval_case_created
+    ON kh_eval_case(created_at);
 
 -- ==================== 知识库 ====================
 

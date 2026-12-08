@@ -4,6 +4,7 @@ import {
   TECH_RETRIEVAL_DATASET_VERSION,
 } from "./retrieval-dataset-tech";
 import type { RetrievalItem } from "./retrieval.types";
+import { feedbackToRetrievalItems } from "./feedback-eval-cases";
 
 /**
  * 两套语料分开评测：
@@ -25,12 +26,22 @@ export type RetrievalDatasetSpec = {
   supportsAgent: boolean;
 };
 
+/** 管理端提升的反馈用例同时进入检索消融；没有导出文件时为空。 */
+const FEEDBACK_RETRIEVAL_ITEMS = feedbackToRetrievalItems();
+const POLICY_RETRIEVAL_ITEMS = [
+  ...RETRIEVAL_DATASET,
+  ...FEEDBACK_RETRIEVAL_ITEMS,
+];
+const POLICY_DATASET_VERSION = FEEDBACK_RETRIEVAL_ITEMS.length
+  ? `${RETRIEVAL_DATASET_VERSION}+feedback-${FEEDBACK_RETRIEVAL_ITEMS.length}`
+  : RETRIEVAL_DATASET_VERSION;
+
 const SPECS: Record<RetrievalDatasetKey, RetrievalDatasetSpec> = {
   policy: {
     key: "policy",
     label: "公司制度",
-    version: RETRIEVAL_DATASET_VERSION,
-    items: RETRIEVAL_DATASET,
+    version: POLICY_DATASET_VERSION,
+    items: POLICY_RETRIEVAL_ITEMS,
     baselineFile: "eval-baseline.json",
     supportsAgent: true,
   },

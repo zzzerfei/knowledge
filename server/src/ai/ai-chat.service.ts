@@ -33,6 +33,8 @@ export type ChatOptions = {
   persist?: boolean;
   /** 附带评测快照 */
   includeEval?: boolean;
+  /** 请求级 trace，落库后供反馈 / 观测关联 */
+  traceId?: string;
 };
 
 export type ChatResult = {
@@ -125,6 +127,7 @@ export class AiChatService {
             sessionId,
             persist,
             includeEval,
+            traceId: options?.traceId,
             update,
           }),
       ),
@@ -138,6 +141,7 @@ export class AiChatService {
     sessionId?: string;
     persist: boolean;
     includeEval: boolean;
+    traceId?: string;
     update: (fields: Record<string, unknown>) => void;
   }): Promise<ChatResult> {
     const { trimmed, topK, user, sessionId, persist, includeEval, update } = opts;
@@ -245,6 +249,7 @@ export class AiChatService {
             trimmed,
             empty.answer,
             empty.sources,
+            opts.traceId,
           )
         : null;
       if (persist && user && session) {
@@ -309,6 +314,7 @@ export class AiChatService {
           trimmed,
           answer,
           sources,
+          opts.traceId,
         )
       : null;
 

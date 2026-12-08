@@ -8,6 +8,8 @@ export const PermissionCode = {
   documentDelete: 'document:delete',
   documentReview: 'document:review',
   search: 'search',
+  feedbackManage: 'feedback:manage',
+  evalManage: 'eval:manage',
 } as const;
 
 /** 管理员自动拥有的操作权限 */
@@ -31,6 +33,8 @@ export const ADMIN_OPERATION_PERMISSIONS = [
   'system:team',
   'system:statistics',
   'system:settings',
+  'feedback:manage',
+  'eval:manage',
 ] as const;
 
 export const ADMIN_ROLES = [RoleCode.ADMIN] as const;

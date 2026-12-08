@@ -29,6 +29,8 @@ import { AiModule } from './ai/ai.module';
 import { GraphModule } from './graph/graph.module';
 import { AiSessionEntity } from './ai/entities/ai-session.entity';
 import { AiMessageEntity } from './ai/entities/ai-message.entity';
+import { AiFeedbackEntity } from './ai/entities/ai-feedback.entity';
+import { EvalCaseEntity } from './ai/entities/eval-case.entity';
 
 @Module({
   imports: [
@@ -77,6 +79,8 @@ import { AiMessageEntity } from './ai/entities/ai-message.entity';
           TeamMemberEntity,
           AiSessionEntity,
           AiMessageEntity,
+          AiFeedbackEntity,
+          EvalCaseEntity,
         ],
         synchronize: false,
       }),

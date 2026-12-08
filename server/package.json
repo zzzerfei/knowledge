@@ -11,6 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
+    "start:bot": "sh -c 'if [ -d dist ]; then mv dist /tmp/kh-server-dist-$(date +%s); fi; nest build && node dist/main'",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",

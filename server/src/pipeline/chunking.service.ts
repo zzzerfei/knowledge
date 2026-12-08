@@ -73,6 +73,7 @@ export class ChunkingService {
     documentId: string;
     documentTitle: string;
     categoryId?: string | null;
+    libraryId?: string | null;
     authorId?: string | null;
     teamId?: string | null;
     isPublic?: boolean;
@@ -116,6 +117,7 @@ export class ChunkingService {
         chunkIndex: chunks.length,
         totalChunks: 0,
         categoryId: params.categoryId,
+        libraryId: params.libraryId,
         authorId: params.authorId,
         teamId: params.teamId,
         isPublic: params.isPublic,

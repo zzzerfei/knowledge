@@ -3,7 +3,10 @@ import type { DataSource } from "typeorm";
 import { DocumentEntity } from "../../document/entities/document.entity";
 import { RoleCode } from "../../common/constants/roles";
 import type { AuthUser } from "../../auth/auth-user.interface";
-import { accessFromUser } from "../../document/document-access";
+import {
+  accessScopeFromUser,
+  type LibraryAccessScope,
+} from "../../library/library-visibility";
 import type { ChunkHit } from "../../pipeline/types/pipeline.types";
 import type { EmbeddingService } from "../../pipeline/embedding.service";
 import type { VectorIndexService } from "../../pipeline/vector-index.service";
@@ -105,7 +108,12 @@ export function buildRetrievalModes(
 ): RetrievalModeRunner[] {
   const { vectorIndex, embedding, reranker } = deps;
   const { topK, hybridTopK } = opts;
-  const scope = accessFromUser(evalUser());
+  const evalAccess = accessScopeFromUser(evalUser());
+  const scope: LibraryAccessScope = {
+    unrestricted: evalAccess.unrestricted,
+    ids: [],
+    userId: evalAccess.userId,
+  };
   const chunkDepth = Math.max(topK, DOC_DEPTH);
 
   return [

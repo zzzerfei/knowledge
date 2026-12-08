@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PipelineModule } from '../pipeline/pipeline.module';
+import { LibraryModule } from '../library/library.module';
 import { AiChatService } from './ai-chat.service';
 import { AiStreamService } from './ai-stream.service';
 import { AiController } from './ai.controller';
@@ -12,7 +13,7 @@ import { RerankerService } from './reranker.service';
 import { WebSearchService } from './web-search.service';
 
 @Module({
-  imports: [PipelineModule],
+  imports: [PipelineModule, LibraryModule],
   controllers: [AiController],
   providers: [
     AiChatService,

@@ -19,6 +19,7 @@ import {
   GraphBuildService,
 } from '../pipeline/graph-build.service';
 import { accessFromUser } from '../document/document-access';
+import { RoleCode } from '../common/constants/roles';
 import { dbRowsToMessages } from './chat-memory.util';
 import type { AuthUser } from '../auth/auth-user.interface';
 import type { ChatSource } from './chat.types';
@@ -159,8 +160,14 @@ export class AiChatService {
           rewrite: this.queryRewrite,
         })
       : Promise.resolve(undefined);
+    const canUseGraph =
+      user?.roles?.includes(RoleCode.ADMIN) ?? false; // 图谱本期只对管理员开放
     const graphP =
-      plan.allowGraph && user && access && plan.graphQueries.length
+      plan.allowGraph &&
+      canUseGraph &&
+      user &&
+      access &&
+      plan.graphQueries.length
         ? this.graph.retrieveForChat(plan.graphQueries, 8, access)
         : Promise.resolve(undefined);
     const [retrieved, graphHit] = await Promise.all([kbP, graphP]);

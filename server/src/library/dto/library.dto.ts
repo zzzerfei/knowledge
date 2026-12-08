@@ -1,5 +1,7 @@
 import { Type } from "class-transformer";
 import {
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -23,10 +25,17 @@ export class CreateLibraryDto {
   @IsString()
   description?: string;
 
-  /** 所属团队（不传则仅负责人和管理员可读） */
+  /** 所属团队（不传则仅负责人和管理员可读）；兼容旧的单团队字段 */
   @IsOptional()
   @IsString()
   teamId?: string;
+
+  /** 关联团队（可多个）；优先于 teamId */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsString({ each: true })
+  teamIds?: string[];
 
   /** 是否全员可读 */
   @IsOptional()
@@ -90,6 +99,13 @@ export class UpdateLibraryDto {
   @IsOptional()
   @IsString()
   teamId?: string | null;
+
+  /** 关联团队（可多个）；传空数组表示清空 */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsString({ each: true })
+  teamIds?: string[];
 
   @IsOptional()
   @IsBoolean()

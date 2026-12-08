@@ -7,6 +7,7 @@ import {
 import { PipelineModule } from "../pipeline/pipeline.module";
 import { LibraryController } from "./library.controller";
 import { LibraryService } from "./library.service";
+import { LIBRARY_ACCESS_PORT } from "./library-access.port";
 
 /**
  * 知识库模块
@@ -21,7 +22,10 @@ import { LibraryService } from "./library.service";
     PipelineModule,
   ],
   controllers: [LibraryController],
-  providers: [LibraryService],
-  exports: [LibraryService],
+  providers: [
+    LibraryService,
+    { provide: LIBRARY_ACCESS_PORT, useExisting: LibraryService },
+  ],
+  exports: [LibraryService, LIBRARY_ACCESS_PORT],
 })
 export class LibraryModule {}

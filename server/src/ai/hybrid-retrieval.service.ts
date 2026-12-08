@@ -1,10 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmbeddingService } from '../pipeline/embedding.service';
 import { VectorIndexService } from '../pipeline/vector-index.service';
 import { ChunkHit } from '../pipeline/types/pipeline.types';
 import { RerankerService } from './reranker.service';
-import { accessFromUser } from '../document/document-access';
+import {
+  LIBRARY_ACCESS_PORT,
+  type LibraryAccessPort,
+} from '../library/library-access.port';
 import type { AuthUser } from '../auth/auth-user.interface';
 
 /** 观测页读取的检索缓存计数 key；当前未接缓存时读取值为 0。 */
@@ -32,6 +35,8 @@ export class HybridRetrievalService {
     private readonly embedding: EmbeddingService,
     private readonly vectorIndex: VectorIndexService,
     private readonly reranker: RerankerService,
+    @Inject(LIBRARY_ACCESS_PORT)
+    private readonly libraryAccess: LibraryAccessPort,
   ) {
     this.hybridTopK = Number(config.get('RAG_HYBRID_TOP_K', 20));
     this.rrfC = Number(config.get('RAG_RRF_C', 60));
@@ -41,8 +46,12 @@ export class HybridRetrievalService {
   async retrieve(query: string, topK = 5, user?: AuthUser): Promise<ChunkHit[]> {
     const queryVector = await this.embedQuery(query);
     const scope = user
-      ? accessFromUser(user)
-      : { unrestricted: false, userId: '', teamIds: [] };
+      ? await this.libraryAccess.readableScope(user)
+      : { unrestricted: false, ids: [], userId: '' };
+    if (!scope.unrestricted && scope.ids.length === 0 && !scope.userId) {
+      this.logger.log(`混合检索无可见库：queryLength=${query.length}`);
+      return [];
+    }
     const fused = await this.vectorIndex.searchHybrid({
       query,
       queryVector,

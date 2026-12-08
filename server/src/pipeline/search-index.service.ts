@@ -2,10 +2,9 @@ import { Client } from '@elastic/elasticsearch';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  ES_DOC_VISIBILITY_FIELDS,
-  esVisibilityFilter,
-  type DocumentAccessScope,
-} from '../document/document-access';
+  libraryVisibilityFilter,
+  type LibraryAccessScope,
+} from '../library/library-visibility';
 
 /** ES 文档级全文检索索引名 */
 const ES_INDEX = 'kh_document';
@@ -82,10 +81,15 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`搜索索引已写入 ES：documentId=${id}`);
   }
 
-  /** 已发布文档只改公开/团队时，补写可见性字段，不必整篇重索引 */
+  /** 已发布文档只改库/公开/团队时，补写可见性字段，不必整篇重索引 */
   async updateVisibility(
     documentId: string,
-    vis: { isPublic: boolean; teamId: string | null; authorId: string | null },
+    vis: {
+      libraryId: string | null;
+      isPublic: boolean;
+      teamId: string | null;
+      authorId: string | null;
+    },
   ) {
     if (!this.es) {
       this.logger.warn(
@@ -98,6 +102,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
         index: ES_INDEX,
         id: documentId,
         doc: {
+          libraryId: vis.libraryId,
           isPublic: vis.isPublic,
           teamId: vis.teamId,
           authorId: vis.authorId,
@@ -154,8 +159,9 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     page?: number;
     pageSize?: number;
     categoryId?: string;
+    libraryId?: string;
     authorId?: string;
-    scope?: DocumentAccessScope;
+    scope?: LibraryAccessScope;
   }) {
     const page = params.page ?? 1;
     const pageSize = Math.min(params.pageSize ?? 10, 50);
@@ -168,11 +174,17 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
 
     const filters: Record<string, unknown>[] = [];
     const vis = params.scope
-      ? esVisibilityFilter(params.scope, ES_DOC_VISIBILITY_FIELDS)
+      ? libraryVisibilityFilter(params.scope, {
+          libraryField: 'libraryId',
+          authorField: 'authorId',
+        })
       : null;
     if (vis) filters.push(vis);
     if (params.categoryId) {
       filters.push({ term: { categoryId: params.categoryId } });
+    }
+    if (params.libraryId) {
+      filters.push({ term: { libraryId: params.libraryId } });
     }
     if (params.authorId) {
       filters.push({ term: { authorId: params.authorId } });
@@ -236,6 +248,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
           title: src.title ?? '',
           summary: src.summary ?? null,
           categoryId: src.categoryId ?? null,
+          libraryId: src.libraryId ?? null,
           tags: src.tags ?? null,
           authorId: src.authorId ?? null,
           teamId: src.teamId ?? null,
@@ -283,6 +296,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
           tags: { type: 'keyword' },
           status: { type: 'integer' },
           categoryId: { type: 'keyword' },
+          libraryId: { type: 'keyword' },
           authorId: { type: 'keyword' },
           teamId: { type: 'keyword' },
           isPublic: { type: 'boolean' },
@@ -300,6 +314,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
       await this.es.indices.putMapping({
         index: ES_INDEX,
         properties: {
+          libraryId: { type: 'keyword' },
           isPublic: { type: 'boolean' },
           teamId: { type: 'keyword' },
           authorId: { type: 'keyword' },

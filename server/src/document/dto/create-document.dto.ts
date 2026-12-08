@@ -21,6 +21,11 @@ export class CreateDocumentDto {
   @IsString()
   categoryId?: string;
 
+  /** 所属知识库 ID；缺省落默认库 */
+  @IsOptional()
+  @IsString()
+  libraryId?: string;
+
   /** 团队 ID */
   @IsOptional()
   @IsString()

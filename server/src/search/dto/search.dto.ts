@@ -24,6 +24,11 @@ export class SearchDocumentsDto {
   @IsString()
   categoryId?: string;
 
+  /** 只搜某个知识库（仍受当前用户可读库限制） */
+  @IsOptional()
+  @IsString()
+  libraryId?: string;
+
   @IsOptional()
   @IsString()
   authorId?: string;

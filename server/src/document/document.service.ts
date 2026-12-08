@@ -36,11 +36,13 @@ import {
 import { DocumentReviewService } from './document-review.service';
 import { PipelineOrchestrator } from '../pipeline/pipeline.orchestrator';
 import { AuthUser } from '../auth/auth-user.interface';
+import { canWriteDocument } from './document-access';
+import { canReadDocumentByLibrary } from '../library/library-visibility';
 import {
-  accessFromUser,
-  canReadDocument,
-  canWriteDocument,
-} from './document-access';
+  DEFAULT_LIBRARY_ID,
+  LibraryService,
+} from '../library/library.service';
+import { RoleCode } from '../common/constants/roles';
 
 /**
  * 文档服务
@@ -65,6 +67,8 @@ export class DocumentService {
     /** 发布审核：是否需审、提交/通过/驳回 */
     private readonly reviewService: DocumentReviewService,
     private readonly pipeline: PipelineOrchestrator,
+    /** 库级可见性：文档必须归属一个可读库 */
+    private readonly libraries: LibraryService,
   ) {}
 
   /**
@@ -88,6 +92,9 @@ export class DocumentService {
     ) {
       throw new BadRequestException('开启审核时请先创建草稿，再提交发布/审核');
     }
+
+    const libraryId = dto.libraryId ?? DEFAULT_LIBRARY_ID;
+    await this.libraries.assertReadableLibrary(libraryId, actor);
 
     const id = nextSnowflakeId();
     const wordCount = this.countWords(dto.content);
@@ -115,6 +122,7 @@ export class DocumentService {
         contentId,
         summary: dto.summary,
         categoryId: dto.categoryId,
+        libraryId,
         teamId: dto.teamId,
         authorId: actor.userId,
         coverImage: dto.coverImage,
@@ -154,7 +162,7 @@ export class DocumentService {
   async findAll(query: QueryDocumentDto, user: AuthUser) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
-    const scope = accessFromUser(user);
+    const scope = await this.libraries.readableScope(user);
 
     // 默认排除已软删记录
     const qb = this.em
@@ -162,21 +170,17 @@ export class DocumentService {
       .where('doc.deleted = :deleted', { deleted: false });
 
     if (!scope.unrestricted) {
-      if (scope.teamIds.length) {
-        qb.andWhere(
-          `(doc.author_id = :me OR (doc.status = :published AND (doc.is_public = true OR doc.team_id IN (:...teamIds))))`,
-          {
-            me: scope.userId,
-            published: DocumentStatus.Published,
-            teamIds: scope.teamIds,
-          },
+      // 作者例外：自己的文档始终可读；其余只能读已发布且属于可读库的文档
+      const clauses = ['doc.author_id = :me'];
+      const params: Record<string, unknown> = { me: scope.userId };
+      if (scope.ids.length) {
+        clauses.push(
+          '(doc.status = :published AND doc.library_id IN (:...libraryIds))',
         );
-      } else {
-        qb.andWhere(
-          `(doc.author_id = :me OR (doc.status = :published AND doc.is_public = true))`,
-          { me: scope.userId, published: DocumentStatus.Published },
-        );
+        params.published = DocumentStatus.Published;
+        params.libraryIds = scope.ids;
       }
+      qb.andWhere(`(${clauses.join(' OR ')})`, params);
     }
 
     // 标题模糊匹配（不区分大小写）
@@ -186,6 +190,11 @@ export class DocumentService {
     if (query.categoryId) {
       qb.andWhere('doc.category_id = :categoryId', {
         categoryId: query.categoryId,
+      });
+    }
+    if (query.libraryId) {
+      qb.andWhere('doc.library_id = :libraryId', {
+        libraryId: query.libraryId,
       });
     }
     if (query.teamId) {
@@ -224,8 +233,11 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    if (user && !canReadDocument(doc, accessFromUser(user))) {
-      throw new ForbiddenException('无权查看该文档');
+    if (user) {
+      const scope = await this.libraries.readableScope(user);
+      if (!canReadDocumentByLibrary(doc, scope)) {
+        throw new ForbiddenException('无权查看该文档');
+      }
     }
 
     if (!withContent) {
@@ -255,9 +267,10 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    this.assertWritable(doc, actor);
+    await this.assertWritable(doc, actor);
 
     const oldStatus = doc.status;
+    const oldLibraryId = doc.libraryId ?? null;
     const oldIsPublic = doc.isPublic;
     const oldTeamId = doc.teamId ?? null;
 
@@ -322,6 +335,10 @@ export class DocumentService {
     if (dto.title !== undefined) doc.title = dto.title;
     if (dto.summary !== undefined) doc.summary = dto.summary;
     if (dto.categoryId !== undefined) doc.categoryId = dto.categoryId;
+    if (dto.libraryId !== undefined) {
+      await this.libraries.assertReadableLibrary(dto.libraryId, actor);
+      doc.libraryId = dto.libraryId;
+    }
     if (dto.teamId !== undefined) doc.teamId = dto.teamId;
     if (dto.coverImage !== undefined) doc.coverImage = dto.coverImage;
     if (dto.tags !== undefined) doc.tags = dto.tags;
@@ -333,7 +350,9 @@ export class DocumentService {
     const finalContent = newContent ?? (await this.loadContent(doc.contentId));
 
     const visibilityChanged =
-      saved.isPublic !== oldIsPublic || (saved.teamId ?? null) !== oldTeamId;
+      (saved.libraryId ?? null) !== oldLibraryId ||
+      saved.isPublic !== oldIsPublic ||
+      (saved.teamId ?? null) !== oldTeamId;
 
     // 已发布文档改内容/下架时，同步 RAG/Search/KG（需审核模式下已发布改稿不立即重建索引）
     // 改公开/团队必须立刻刷索引，否则 search 会继续按旧 isPublic 放行
@@ -362,7 +381,7 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    this.assertWritable(doc, actor);
+    await this.assertWritable(doc, actor);
 
     if (!canPublishFrom(doc.status)) {
       throw new BadRequestException('当前文档状态不允许发布');
@@ -427,7 +446,7 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    this.assertWritable(doc, actor);
+    await this.assertWritable(doc, actor);
     if (!canArchive(doc.status)) {
       throw new BadRequestException('只有已发布文档可以归档');
     }
@@ -449,7 +468,7 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    this.assertWritable(doc, actor);
+    await this.assertWritable(doc, actor);
     if (doc.status !== DocumentStatus.Published) {
       throw new BadRequestException('只有已发布文档可以保存为草稿');
     }
@@ -475,7 +494,7 @@ export class DocumentService {
     if (!doc) {
       throw new NotFoundException(`Document ${id} not found`);
     }
-    this.assertWritable(doc, actor);
+    await this.assertWritable(doc, actor);
 
     if (doc.status === DocumentStatus.Published) {
       // 仅已发布需要清索引；草稿/待审/归档删除时不投递 unpublish
@@ -553,6 +572,7 @@ export class DocumentService {
         title,
         content: parsedContent,
         categoryId: meta.categoryId,
+        libraryId: meta.libraryId,
         teamId: meta.teamId,
         tags: meta.tags,
         remark: meta.remark,
@@ -637,9 +657,13 @@ export class DocumentService {
     }
   }
 
-  private assertWritable(doc: DocumentEntity, actor: AuthUser) {
+  private async assertWritable(doc: DocumentEntity, actor: AuthUser) {
     if (!canWriteDocument(doc, actor)) {
       throw new ForbiddenException('无权修改该文档');
+    }
+    // 作者只读例外不包含写：写 / 管理仍要求能读所属库（管理员除外）
+    if (doc.libraryId && !actor.roles?.includes(RoleCode.ADMIN)) {
+      await this.libraries.assertReadableLibrary(doc.libraryId, actor);
     }
   }
 

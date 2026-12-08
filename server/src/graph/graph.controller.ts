@@ -6,13 +6,16 @@ import {
   GraphSearchDto,
 } from './dto/graph-query.dto';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { PermissionCode } from '../common/constants/permissions';
+import { RoleCode } from '../common/constants/roles';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/auth-user.interface';
 import { accessFromUser } from '../document/document-access';
 
 @Controller('graph')
 @RequirePermission(PermissionCode.search)
+@Roles(RoleCode.ADMIN)
 export class GraphController {
   constructor(private readonly graph: GraphBuildService) {}
 

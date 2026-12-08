@@ -10,7 +10,12 @@ import { InjectEntityManager } from "@nestjs/typeorm";
 import { Model } from "mongoose";
 import { EntityManager } from "typeorm";
 import { AuthUser } from "../auth/auth-user.interface";
-import { accessFromUser } from "../document/document-access";
+import {
+  accessScopeFromUser,
+  canReadLibrary,
+  type LibraryAccessScope,
+} from "./library-visibility";
+import type { LibraryAccessPort } from "./library-access.port";
 import { DocumentEntity } from "../document/entities/document.entity";
 import { DocumentStatus } from "../document/document-status";
 import {
@@ -30,12 +35,6 @@ import {
 /** 存量文档迁移到的默认库；不允许删除 */
 export const DEFAULT_LIBRARY_ID = "100000000000000001";
 
-/** 可读库范围：unrestricted=true 时不加库过滤 */
-export type LibraryAccessScope = {
-  unrestricted: boolean;
-  ids: string[];
-};
-
 /** 可读范围缓存 TTL；库成员/公开性变更通过版本号立即失效 */
 const SCOPE_CACHE_TTL_SECONDS = 60;
 const SCOPE_VERSION_KEY = "kh:library:scope:version";
@@ -47,7 +46,7 @@ const SCOPE_VERSION_KEY = "kh:library:scope:version";
  * <p>库同时保存切分与检索参数，文档入库时按「文档快照 → 库配置 → 全局默认」取值。</p>
  */
 @Injectable()
-export class LibraryService {
+export class LibraryService implements LibraryAccessPort {
   private readonly logger = new Logger(LibraryService.name);
 
   constructor(
@@ -61,9 +60,11 @@ export class LibraryService {
 
   /** 当前用户可读的库范围（带 Redis 缓存） */
   async readableScope(user?: AuthUser): Promise<LibraryAccessScope> {
-    if (!user) return { unrestricted: false, ids: [] };
-    const access = accessFromUser(user);
-    if (access.unrestricted) return { unrestricted: true, ids: [] };
+    if (!user) return { unrestricted: false, ids: [], userId: "" };
+    const access = accessScopeFromUser(user);
+    if (access.unrestricted) {
+      return { unrestricted: true, ids: [], userId: user.userId };
+    }
 
     const teamKey = [...access.teamIds].sort().join(",");
     const version = await this.scopeVersion();
@@ -77,9 +78,11 @@ export class LibraryService {
 
     const rows: Array<{ id: string }> = access.teamIds.length
       ? await this.em.query(
-          `SELECT id::text AS id FROM kh_library
-           WHERE deleted = false
-             AND (is_public = true OR owner_id = $1 OR team_id = ANY($2::bigint[]))`,
+          `SELECT DISTINCT l.id::text AS id
+           FROM kh_library l
+           LEFT JOIN kh_library_team lt ON lt.library_id = l.id
+           WHERE l.deleted = false
+             AND (l.is_public = true OR l.owner_id = $1 OR lt.team_id = ANY($2::bigint[]))`,
           [user.userId, access.teamIds],
         )
       : await this.em.query(
@@ -91,6 +94,7 @@ export class LibraryService {
     const scope: LibraryAccessScope = {
       unrestricted: false,
       ids: rows.map((row) => row.id),
+      userId: user.userId,
     };
     try {
       await this.redis.set(
@@ -106,7 +110,7 @@ export class LibraryService {
 
   /** 库列表：只返回当前用户可读的库，并带上文档数 */
   async list(user: AuthUser) {
-    const access = accessFromUser(user);
+    const access = accessScopeFromUser(user);
     const qb = this.em
       .createQueryBuilder(LibraryEntity, "lib")
       .where("lib.deleted = false");
@@ -115,22 +119,36 @@ export class LibraryService {
       const conds = ["lib.is_public = true", "lib.owner_id = :me"];
       const params: Record<string, unknown> = { me: user.userId };
       if (access.teamIds.length) {
-        conds.push("lib.team_id IN (:...teamIds)");
+        conds.push(
+          "EXISTS (SELECT 1 FROM kh_library_team lt WHERE lt.library_id = lib.id AND lt.team_id IN (:...teamIds))",
+        );
         params.teamIds = access.teamIds;
       }
       qb.andWhere(`(${conds.join(" OR ")})`, params);
     }
 
-    const [items, counts] = await Promise.all([
+    const [items, counts, teamRows] = await Promise.all([
       qb
         .orderBy("lib.is_public", "DESC")
         .addOrderBy("lib.created_at", "DESC")
         .getMany(),
       this.documentCounts(),
+      this.em.query(
+        `SELECT library_id::text AS library_id, team_id::text AS team_id
+         FROM kh_library_team`,
+      ) as Promise<Array<{ library_id: string; team_id: string }>>,
     ]);
+
+    const teamsByLibrary = new Map<string, string[]>();
+    for (const row of teamRows) {
+      const teams = teamsByLibrary.get(row.library_id) ?? [];
+      teams.push(row.team_id);
+      teamsByLibrary.set(row.library_id, teams);
+    }
 
     return items.map((lib) => ({
       ...lib,
+      teamIds: teamsByLibrary.get(lib.id) ?? [],
       documentCount: counts.get(lib.id) ?? 0,
       canManage: this.canManage(lib, user),
     }));
@@ -139,9 +157,13 @@ export class LibraryService {
   /** 库详情：可读即可看；管理入口按 canManage 控制 */
   async findOne(id: string, user: AuthUser) {
     const lib = await this.loadReadable(id, user);
-    const counts = await this.documentCounts(id);
+    const [counts, teamIds] = await Promise.all([
+      this.documentCounts(id),
+      this.teamIdsFor(lib.id),
+    ]);
     return {
       ...lib,
+      teamIds,
       documentCount: counts.get(lib.id) ?? 0,
       canManage: this.canManage(lib, user),
     };
@@ -149,12 +171,13 @@ export class LibraryService {
 
   /** 新建库：创建人即负责人 */
   async create(dto: CreateLibraryDto, user: AuthUser) {
+    const teamIds = this.normalizeTeamIds(dto.teamIds, dto.teamId);
     const lib = this.em.create(LibraryEntity, {
       id: nextSnowflakeId(),
       name: dto.name,
       description: dto.description ?? null,
       ownerId: user.userId,
-      teamId: dto.teamId ?? null,
+      teamId: teamIds[0] ?? null,
       isPublic: dto.isPublic ?? false,
       chunkStrategy: dto.chunkStrategy ?? "fixed",
       chunkSize: dto.chunkSize ?? 512,
@@ -169,6 +192,7 @@ export class LibraryService {
       deleted: false,
     });
     const saved = await this.em.save(lib);
+    await this.syncTeams(saved.id, teamIds);
     await this.bumpScopeVersion();
     this.logger.log(`知识库已创建：id=${saved.id}, name=${saved.name}`);
     return saved;
@@ -178,10 +202,16 @@ export class LibraryService {
   async update(id: string, dto: UpdateLibraryDto, user: AuthUser) {
     const lib = await this.loadManageable(id, user);
     const oldChunk = this.chunkSignature(lib);
+    const teamIds =
+      dto.teamIds !== undefined
+        ? this.normalizeTeamIds(dto.teamIds)
+        : dto.teamId !== undefined
+          ? this.normalizeTeamIds(undefined, dto.teamId)
+          : undefined;
 
     if (dto.name !== undefined) lib.name = dto.name;
     if (dto.description !== undefined) lib.description = dto.description;
-    if (dto.teamId !== undefined) lib.teamId = dto.teamId;
+    if (teamIds !== undefined) lib.teamId = teamIds[0] ?? null;
     if (dto.isPublic !== undefined) lib.isPublic = dto.isPublic;
     if (dto.chunkStrategy !== undefined) lib.chunkStrategy = dto.chunkStrategy;
     if (dto.chunkSize !== undefined) lib.chunkSize = dto.chunkSize;
@@ -194,6 +224,9 @@ export class LibraryService {
     lib.updateBy = user.userId;
 
     const saved = await this.em.save(lib);
+    if (teamIds !== undefined) {
+      await this.syncTeams(saved.id, teamIds);
+    }
     await this.bumpScopeVersion();
 
     const needRebuild = oldChunk !== this.chunkSignature(saved);
@@ -268,6 +301,10 @@ export class LibraryService {
     lib.deleted = true;
     lib.updateBy = user.userId;
     await this.em.save(lib);
+    await this.em.query(
+      `DELETE FROM kh_library_team WHERE library_id = $1`,
+      [lib.id],
+    );
     await this.bumpScopeVersion();
 
     this.logger.log(
@@ -312,6 +349,8 @@ export class LibraryService {
     for (const docId of docIds) {
       try {
         await this.pipeline.handleRagReindex("BY_DOC_IDS", [docId]);
+        // 文档级搜索索引也要补 libraryId，否则按库筛选会漏老文档
+        await this.pipeline.handleSearchIndex("INDEX", docId);
       } catch (error) {
         failed += 1;
         const message = error instanceof Error ? error.message : String(error);
@@ -366,16 +405,24 @@ export class LibraryService {
     });
     if (!lib) throw new NotFoundException(`知识库 ${id} 不存在`);
 
-    const access = accessFromUser(user);
+    const access = accessScopeFromUser(user);
+    if (access.unrestricted) return lib;
+
+    const teamIds = await this.teamIdsFor(lib.id);
     if (
-      !access.unrestricted &&
-      !lib.isPublic &&
-      lib.ownerId !== user.userId &&
-      !(lib.teamId && access.teamIds.includes(lib.teamId))
+      canReadLibrary(
+        {
+          id: lib.id,
+          isPublic: lib.isPublic,
+          ownerId: lib.ownerId,
+          teamIds,
+        },
+        access,
+      )
     ) {
-      throw new ForbiddenException("无权访问该知识库");
+      return lib;
     }
-    return lib;
+    throw new ForbiddenException("无权访问该知识库");
   }
 
   private async loadManageable(
@@ -392,6 +439,44 @@ export class LibraryService {
   private canManage(lib: LibraryEntity, user: AuthUser): boolean {
     if (user.roles?.includes(RoleCode.ADMIN)) return true;
     return lib.ownerId === user.userId;
+  }
+
+  /** teamIds 优先；兼容旧的单 teamId 字段；去重并丢掉空值 */
+  private normalizeTeamIds(
+    teamIds?: string[] | null,
+    teamId?: string | null,
+  ): string[] {
+    const values = teamIds?.length ? teamIds : teamId ? [teamId] : [];
+    return [
+      ...new Set(values.filter((value): value is string => Boolean(value))),
+    ];
+  }
+
+  private async teamIdsFor(libraryId: string): Promise<string[]> {
+    const rows: Array<{ team_id: string }> = await this.em.query(
+      `SELECT team_id::text AS team_id FROM kh_library_team WHERE library_id = $1`,
+      [libraryId],
+    );
+    return rows.map((row) => row.team_id);
+  }
+
+  private async syncTeams(
+    libraryId: string,
+    teamIds: string[],
+  ): Promise<void> {
+    await this.em.query(
+      `DELETE FROM kh_library_team WHERE library_id = $1`,
+      [libraryId],
+    );
+    if (!teamIds.length) return;
+
+    const values = teamIds
+      .map((_, index) => `($1, $${index + 2}::bigint)`)
+      .join(", ");
+    await this.em.query(
+      `INSERT INTO kh_library_team (library_id, team_id) VALUES ${values}`,
+      [libraryId, ...teamIds],
+    );
   }
 
   /** 切分配置指纹：只有它变化才需要重建 */

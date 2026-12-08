@@ -22,6 +22,7 @@ export interface DocumentChunk {
   /** 该文档总块数（切完后回填） */
   totalChunks: number;
   categoryId?: string | null;
+  libraryId?: string | null;
   authorId?: string | null;
   teamId?: string | null;
   isPublic?: boolean;
@@ -78,6 +79,7 @@ export interface PipelineDocument {
   content: string;
   summary?: string | null;
   categoryId?: string | null;
+  libraryId?: string | null;
   authorId?: string | null;
   teamId?: string | null;
   status: number;

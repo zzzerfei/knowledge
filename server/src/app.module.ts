@@ -8,6 +8,8 @@ import { AppService } from './app.service';
 import { DocumentModule } from './document/document.module';
 import { DocumentEntity } from './document/entities/document.entity';
 import { DocumentReviewEntity } from './document/entities/document-review.entity';
+import { LibraryModule } from './library/library.module';
+import { LibraryEntity } from './library/entities/library.entity';
 import { AuthModule } from './auth/auth.module';
 import { UserEntity } from './user/entities/user.entity';
 import { RoleEntity } from './user/entities/role.entity';
@@ -64,6 +66,7 @@ import { AiMessageEntity } from './ai/entities/ai-message.entity';
         entities: [
           DocumentEntity,
           DocumentReviewEntity,
+          LibraryEntity,
           UserEntity,
           RoleEntity,
           UserRoleEntity,
@@ -88,6 +91,7 @@ import { AiMessageEntity } from './ai/entities/ai-message.entity';
       }),
     }),
     DocumentModule,
+    LibraryModule,
     AuthModule,
     TeamModule,
     SearchModule,

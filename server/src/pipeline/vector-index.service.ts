@@ -4,11 +4,10 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { ChunkHit, DocumentChunk } from './types/pipeline.types';
 import {
-  ES_CHUNK_VISIBILITY_FIELDS,
-  esVisibilityFilter,
-  wrapEsQuery,
-  type DocumentAccessScope,
-} from '../document/document-access';
+  libraryVisibilityFilter,
+  type LibraryAccessScope,
+} from '../library/library-visibility';
+import { wrapEsQuery } from '../document/document-access';
 
 /** RAG 分块向量索引名 */
 const CHUNK_INDEX = 'kh_chunk';
@@ -65,10 +64,15 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
     await this.es?.close();
   }
 
-  /** 已发布文档只改公开/团队时，批量改 chunk 可见性，不必重算向量 */
+  /** 已发布文档只改库/公开/团队时，批量改 chunk 可见性，不必重算向量 */
   async updateVisibility(
     documentId: string,
-    vis: { isPublic: boolean; teamId: string | null; authorId: string | null },
+    vis: {
+      libraryId: string | null;
+      isPublic: boolean;
+      teamId: string | null;
+      authorId: string | null;
+    },
   ) {
     if (!this.es) {
       this.logger.warn(
@@ -83,8 +87,9 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
         query: { term: { document_id: documentId } },
         script: {
           source:
-            'ctx._source.is_public = params.is_public; ctx._source.team_id = params.team_id; ctx._source.author_id = params.author_id;',
+            'ctx._source.library_id = params.library_id; ctx._source.is_public = params.is_public; ctx._source.team_id = params.team_id; ctx._source.author_id = params.author_id;',
           params: {
+            library_id: vis.libraryId,
             is_public: vis.isPublic,
             team_id: vis.teamId,
             author_id: vis.authorId,
@@ -176,7 +181,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   async keywordSearch(
     query: string,
     topK = 20,
-    scope?: DocumentAccessScope,
+    scope?: LibraryAccessScope,
   ): Promise<ChunkHit[]> {
     if (!this.es) {
       this.logger.warn('跳过关键词检索（ES 不可用）');
@@ -187,7 +192,10 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
 
     const k = this.clampTopK(topK);
     const vis = scope
-      ? esVisibilityFilter(scope, ES_CHUNK_VISIBILITY_FIELDS)
+      ? libraryVisibilityFilter(scope, {
+          libraryField: 'library_id',
+          authorField: 'author_id',
+        })
       : null;
     try {
       const response = await this.es.search({
@@ -226,7 +234,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   async knnSearch(
     queryVector: number[],
     topK = 20,
-    scope?: DocumentAccessScope,
+    scope?: LibraryAccessScope,
   ): Promise<ChunkHit[]> {
     if (!this.es) {
       this.logger.warn('跳过向量检索（ES 不可用）');
@@ -236,7 +244,10 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
 
     const k = this.clampTopK(topK);
     const vis = scope
-      ? esVisibilityFilter(scope, ES_CHUNK_VISIBILITY_FIELDS)
+      ? libraryVisibilityFilter(scope, {
+          libraryField: 'library_id',
+          authorField: 'author_id',
+        })
       : null;
     try {
       const knn: estypes.KnnSearch = {
@@ -275,7 +286,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
     queryVector?: number[] | null;
     hybridTopK?: number;
     rrfC?: number;
-    scope?: DocumentAccessScope;
+    scope?: LibraryAccessScope;
   }): Promise<ChunkHit[]> {
     const hybridTopK = this.clampTopK(params.hybridTopK ?? 20);
     const rrfC = params.rrfC && params.rrfC > 0 ? params.rrfC : 60;
@@ -434,6 +445,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
           properties: {
             chunk_id: { type: 'keyword' },
             document_id: { type: 'keyword' },
+            library_id: { type: 'keyword' },
             document_title: {
               type: 'text',
               analyzer: 'ik_max_word',
@@ -484,6 +496,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       await this.es.indices.putMapping({
         index: CHUNK_INDEX,
         properties: {
+          library_id: { type: 'keyword' },
           is_public: { type: 'boolean' },
           author_id: { type: 'keyword' },
           team_id: { type: 'keyword' },
@@ -505,6 +518,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       chunk_index: chunk.chunkIndex,
       total_chunks: chunk.totalChunks,
       category_id: chunk.categoryId ?? null,
+      library_id: chunk.libraryId ?? null,
       author_id: chunk.authorId ?? null,
       team_id: chunk.teamId ?? null,
       is_public: chunk.isPublic ?? false,

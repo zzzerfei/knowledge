@@ -81,12 +81,14 @@ export class PipelineOrchestrator {
    */
   async updateVisibility(doc: DocumentEntity) {
     const vis = {
+      libraryId: doc.libraryId ?? null,
       isPublic: doc.isPublic ?? false,
       teamId: doc.teamId ?? null,
       authorId: doc.authorId ?? null,
     };
     this.logger.log(
-      `同步可见性：documentId=${doc.id}, isPublic=${vis.isPublic}, teamId=${vis.teamId ?? '-'}`,
+      `同步可见性：documentId=${doc.id}, libraryId=${vis.libraryId ?? '-'}, ` +
+        `isPublic=${vis.isPublic}, teamId=${vis.teamId ?? '-'}`,
     );
     await Promise.all([
       this.searchIndexService.updateVisibility(doc.id, vis),
@@ -182,6 +184,7 @@ export class PipelineOrchestrator {
       documentId: doc.id,
       documentTitle: doc.title,
       categoryId: doc.categoryId,
+      libraryId: doc.libraryId,
       authorId: doc.authorId,
       teamId: doc.teamId,
       isPublic: doc.isPublic,
@@ -253,6 +256,7 @@ export class PipelineOrchestrator {
       summary: doc.summary ?? null,
       content: doc.content ?? '',
       categoryId: doc.categoryId ?? null,
+      libraryId: doc.libraryId ?? null,
       tags: doc.tags ?? null,
       status: doc.status,
       isPublic: doc.isPublic,
@@ -278,6 +282,7 @@ export class PipelineOrchestrator {
       content,
       summary: doc.summary,
       categoryId: doc.categoryId,
+      libraryId: doc.libraryId ?? null,
       authorId: doc.authorId,
       teamId: doc.teamId,
       status: doc.status,

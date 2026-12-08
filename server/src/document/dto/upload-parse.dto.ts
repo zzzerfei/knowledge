@@ -7,6 +7,11 @@ export class UploadParseDto {
   @IsString()
   categoryId?: string;
 
+  /** 所属知识库；不传落默认库 */
+  @IsOptional()
+  @IsString()
+  libraryId?: string;
+
   @IsOptional()
   @IsString()
   teamId?: string;

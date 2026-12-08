@@ -285,6 +285,15 @@ CREATE TABLE IF NOT EXISTS kh_library (
 CREATE INDEX IF NOT EXISTS idx_kh_library_owner ON kh_library(owner_id);
 CREATE INDEX IF NOT EXISTS idx_kh_library_team ON kh_library(team_id);
 
+-- 一个库可关联多个团队；kh_library.team_id 保留一个版本做兼容
+CREATE TABLE IF NOT EXISTS kh_library_team (
+    library_id BIGINT NOT NULL REFERENCES kh_library(id) ON DELETE CASCADE,
+    team_id BIGINT NOT NULL REFERENCES kh_team(id) ON DELETE CASCADE,
+    PRIMARY KEY (library_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS idx_kh_library_team_team
+    ON kh_library_team(team_id);
+
 INSERT INTO kh_library (
     id, name, description, owner_id, is_public,
     chunk_strategy, chunk_size, chunk_overlap,

@@ -38,6 +38,7 @@ import {
   type GraphChatHit,
 } from '../pipeline/graph-build.service';
 import { accessFromUser } from '../document/document-access';
+import { RoleCode } from '../common/constants/roles';
 import { dbRowsToMessages } from './chat-memory.util';
 import type { AuthUser } from '../auth/auth-user.interface';
 import type { ChatSource } from './chat.types';
@@ -294,7 +295,8 @@ export class AiStreamService {
       );
     }
 
-    if (plan.allowGraph) {
+    // 图谱本期只对管理员开放；普通用户不注册图工具
+    if (plan.allowGraph && user.roles?.includes(RoleCode.ADMIN)) {
       tools.push(
         tool(
           async (input: { query: string }) => {

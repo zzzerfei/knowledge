@@ -10,6 +10,7 @@ import {
 import { FileParserService } from './parser/file-parser.service';
 import { MineruParser } from './parser/mineru.parser';
 import { PipelineModule } from '../pipeline/pipeline.module';
+import { LibraryModule } from '../library/library.module';
 
 /**
  * 文档模块
@@ -22,6 +23,7 @@ import { PipelineModule } from '../pipeline/pipeline.module';
       { name: DocumentContent.name, schema: DocumentContentSchema },
     ]),
     PipelineModule,
+    LibraryModule,
   ],
   controllers: [DocumentController],
   providers: [

@@ -13,6 +13,11 @@ export class QueryDocumentDto {
   @IsString()
   categoryId?: string;
 
+  /** 所属知识库 ID */
+  @IsOptional()
+  @IsString()
+  libraryId?: string;
+
   /** 团队 ID */
   @IsOptional()
   @IsString()

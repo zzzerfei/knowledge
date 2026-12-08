@@ -29,9 +29,11 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   `/admin/observability`、反馈到 trace、BOT-10、阶段 A 检索消融记录。
 - **阶段 B 批次 4 已提交**：`apps/web` + `apps/api` + `packages/shared` +
   根 workspace / 根脚本；业务零改动。
-- 验证：`tsc` 0 错误；89 个单测 / 33 个 e2e 通过；client `tsc -b` / Vite 构建通过；
+- **阶段 B 批次 5 已提交**：`/openapi.json` + `/docs`、共享常量 / 生成类型、
+  根 lint、GitHub Actions、500 行门禁。
+- 验证：`tsc` 0 错误；91 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
   BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；根 `pnpm build` 通过。
-- 后续 OpenAPI / CI / 索引 alias / MQ DLQ / migration 后置。
+- 后续索引 alias / MQ DLQ / migration 后置。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
 
@@ -100,8 +102,8 @@ cd apps/api && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test             # Jest，当前 8 个 spec / 89 tests
-pnpm --dir apps/api test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
+pnpm --dir apps/api test             # Jest，当前 9 个 spec / 91 tests
+pnpm --dir apps/api test:e2e         # 当前 7 suites / 38 tests（含阶段 A API 契约）
 pnpm --dir apps/api eval:rag         # 端到端实验
 pnpm --dir apps/api eval:retrieval   # 检索消融
 pnpm --dir apps/api eval:ci          # 回归门禁（需基础设施）
@@ -114,6 +116,11 @@ pnpm --dir apps/web build
 # 根目录快捷脚本
 pnpm typecheck                       # 两端 tsc
 pnpm build                           # 两端构建
+pnpm lint                            # ESLint + oxlint
+pnpm openapi:generate                # 生成 shared OpenAPI / API 类型
+pnpm openapi:check                   # CI 检查生成 diff
+pnpm check:file-size                 # 新增/修改文件 500 行门禁
+pnpm ci                              # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 ```
@@ -126,6 +133,7 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 | ② Service | `apps/api/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir apps/api test` |
 | ③ API 契约 | `apps/api/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir apps/api test:e2e` |
 | ④ E2E / BOT | Playwright（BOT-1/2/7/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
+| ⑤ 契约 / CI | `/openapi.json`、`packages/shared`、GitHub Actions | `pnpm openapi:check` + `pnpm ci` |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
@@ -176,10 +184,10 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 
 ## 当前已知坑
 
-- 没有 OpenAPI；前端 `types.ts` 手写，会漂移。
+- 前端存量 `types.ts` 仍手写；新增 / 修改接口优先用 `packages/shared` 生成类型。
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 阶段 A 批次 1/2/3 已提交；BOT-1/2/7/10 已通过本机真实栈；
+- 阶段 A 批次 1/2/3 与 B 批次 4 已提交，B 批次 5 已提交；BOT-1/2/7/10 已通过；
   `telemetry` / `social` 等新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

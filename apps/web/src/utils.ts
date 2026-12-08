@@ -1,10 +1,27 @@
+import {
+  DOCUMENT_STATUS_LABEL,
+  DocumentStatus,
+  RoleCode,
+} from '@knowledge-hub/shared'
 import type { AuthUser, CategoryNode, TeamItem, TeamTreeNode } from './types'
 
 export const DOC_STATUS: Record<number, { label: string; color: string }> = {
-  0: { label: '草稿', color: 'default' },
-  1: { label: '已发布', color: 'success' },
-  2: { label: '已归档', color: 'warning' },
-  3: { label: '待审核', color: 'processing' },
+  [DocumentStatus.Draft]: {
+    label: DOCUMENT_STATUS_LABEL[DocumentStatus.Draft],
+    color: 'default',
+  },
+  [DocumentStatus.Published]: {
+    label: DOCUMENT_STATUS_LABEL[DocumentStatus.Published],
+    color: 'success',
+  },
+  [DocumentStatus.Archived]: {
+    label: DOCUMENT_STATUS_LABEL[DocumentStatus.Archived],
+    color: 'warning',
+  },
+  [DocumentStatus.PendingReview]: {
+    label: DOCUMENT_STATUS_LABEL[DocumentStatus.PendingReview],
+    color: 'processing',
+  },
 }
 
 export function formatTime(value?: string | null) {
@@ -17,17 +34,18 @@ export function formatTime(value?: string | null) {
 
 export function can(user: AuthUser | null, code: string) {
   if (!user) return false
-  if (user.roles.includes('ROLE_ADMIN')) return true
+  if (user.roles.includes(RoleCode.ADMIN)) return true
   return user.permissions.includes(code)
 }
 
 export function isAdmin(user: AuthUser | null) {
-  return Boolean(user?.roles.includes('ROLE_ADMIN'))
+  return Boolean(user?.roles.includes(RoleCode.ADMIN))
 }
 
 export function isReviewer(user: AuthUser | null) {
   return Boolean(
-    user?.roles.includes('ROLE_ADMIN') || user?.roles.includes('ROLE_REVIEWER'),
+    user?.roles.includes(RoleCode.ADMIN) ||
+      user?.roles.includes(RoleCode.REVIEWER),
   )
 }
 

@@ -1,8 +1,8 @@
 # 项目规则
 
 > `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
-> 当前阶段：内部团队知识库阶段 A 已完成；阶段 B 批次 4（monorepo）已实施、待提交；
-> OpenAPI / CI / 索引 alias 后置；MCP 延后；
+> 当前阶段：内部团队知识库阶段 A 已完成；阶段 B 批次 4（monorepo）已提交；
+> 批次 5（shared / OpenAPI / CI）已提交；索引 alias 后置；MCP 延后；
 > 分支 `feature/ai-friendly-refactor`；
 > 当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准。
 
@@ -29,11 +29,10 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 ## 这个项目的现状
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
-- 缺口：OpenAPI / TypeORM migration 流程还没有；`ai-stream.service.ts` 等大文件难维护；
-  MQ 无重试/DLQ。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交：`tsc` 0 错误、89 个单测 /
-  33 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1/2/7/10 已通过本机真实栈
-  （`pnpm test:e2e:bot`，4 tests）。
+- 缺口：TypeORM migration 流程还没有；`ai-stream.service.ts` 等大文件难维护；MQ 无重试/DLQ。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交，批次 5 已提交：`tsc` 0 错误、
+  91 个单测 / 38 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1/2/7/10 已通过
+  本机真实栈（`pnpm test:e2e:bot`，4 tests）。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
 - 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
@@ -52,8 +51,8 @@ cd apps/api && docker compose up -d
 
 # 后端
 pnpm dev:api                      # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test          # Jest，rootDir=src，当前 8 个 .spec.ts / 89 tests
-pnpm --dir apps/api test:e2e      # 当前 5 suites / 33 tests
+pnpm --dir apps/api test          # Jest，rootDir=src，当前 9 个 .spec.ts / 91 tests
+pnpm --dir apps/api test:e2e      # 当前 7 suites / 38 tests
 pnpm --dir apps/api eval:rag      # 端到端实验
 pnpm --dir apps/api eval:retrieval
 pnpm --dir apps/api eval:ci       # 需要真实 Postgres / ES / 模型 Key
@@ -66,6 +65,11 @@ pnpm --dir apps/web build
 # 根目录快捷脚本
 pnpm typecheck                    # 两端 tsc
 pnpm build                        # 两端构建
+pnpm lint                         # ESLint + oxlint
+pnpm openapi:generate             # 生成 shared OpenAPI / API 类型
+pnpm openapi:check                # CI 检查生成 diff
+pnpm check:file-size              # 新增/修改文件 500 行门禁
+pnpm ci                           # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                 # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 pnpm eval:retrieval

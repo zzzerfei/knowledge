@@ -7,8 +7,18 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AiFeedbackService } from './ai-feedback.service';
 import {
+  AdminFeedbackDetailDto,
+  AdminFeedbackPageDto,
+  EvalCaseDto,
+  EvalCasePageDto,
   EvalCaseQueryDto,
   FeedbackQueryDto,
   PromoteFeedbackDto,
@@ -22,6 +32,8 @@ import { PermissionCode } from '../common/constants/permissions';
 import type { AuthUser } from '../auth/auth-user.interface';
 
 /** 管理端反馈处理与评测用例工作集 */
+@ApiTags('feedback-admin')
+@ApiBearerAuth('bearer')
 @Controller('admin')
 @Roles(RoleCode.ADMIN, RoleCode.REVIEWER)
 export class AdminFeedbackController {
@@ -29,18 +41,21 @@ export class AdminFeedbackController {
 
   @Get('feedback')
   @RequirePermission(PermissionCode.feedbackManage)
+  @ApiOkResponse({ type: AdminFeedbackPageDto })
   list(@Query() query: FeedbackQueryDto) {
     return this.feedback.page(query);
   }
 
   @Get('feedback/:id')
   @RequirePermission(PermissionCode.feedbackManage)
+  @ApiOkResponse({ type: AdminFeedbackDetailDto })
   detail(@Param('id') id: string) {
     return this.feedback.detail(id);
   }
 
   @Patch('feedback/:id')
   @RequirePermission(PermissionCode.feedbackManage)
+  @ApiOkResponse({ type: AdminFeedbackDetailDto })
   triage(
     @Param('id') id: string,
     @Body() dto: TriageFeedbackDto,
@@ -51,6 +66,7 @@ export class AdminFeedbackController {
 
   @Post('feedback/:id/promote')
   @RequirePermission(PermissionCode.evalManage)
+  @ApiCreatedResponse({ type: EvalCaseDto })
   promote(
     @Param('id') id: string,
     @Body() dto: PromoteFeedbackDto,
@@ -61,6 +77,7 @@ export class AdminFeedbackController {
 
   @Get('eval-cases')
   @RequirePermission(PermissionCode.evalManage)
+  @ApiOkResponse({ type: EvalCasePageDto })
   listCases(@Query() query: EvalCaseQueryDto) {
     return this.feedback.pageCases(query.page, query.pageSize);
   }

@@ -22,9 +22,14 @@
     "eval:retrieval": "pnpm --dir apps/api eval:retrieval",
     "eval:rag": "pnpm --dir apps/api eval:rag",
     "eval:ci": "pnpm --dir apps/api eval:ci",
-    "eval:cases:export": "pnpm --dir apps/api eval:cases:export"
+    "eval:cases:export": "pnpm --dir apps/api eval:cases:export",
+    "openapi:generate": "pnpm --dir apps/api openapi:generate && openapi-typescript packages/shared/openapi.json -o packages/shared/src/api-types.d.ts",
+    "openapi:check": "pnpm openapi:generate && git diff --exit-code packages/shared",
+    "check:file-size": "node scripts/check-file-size.mjs",
+    "ci": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm build && pnpm openapi:check && pnpm check:file-size"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "openapi-typescript": "^7.13.0"
   }
 }

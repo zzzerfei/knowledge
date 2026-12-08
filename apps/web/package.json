@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@knowledge-hub/shared": "workspace:*",
     "@ai-sdk/react": "4.0.96",
     "@ant-design/icons": "6.3.4",
     "ai": "7.0.93",

@@ -116,52 +116,78 @@ knowledge-hub/
 │   ├── init-scripts/          # PostgreSQL / MongoDB 初始化
 │   ├── elasticsearch/         # 带 IK 分词的 ES 镜像
 │   └── docker-compose.yml     # 本地基础设施
-└── apps/web/                    # React 管理台
-    └── src/
-        ├── api/               # 请求封装与 token 刷新
-        ├── layouts/
-        ├── pages/             # 文档、搜索、问答、图谱、管理台
-        └── components/
+├── apps/web/                    # React 管理台
+│   └── src/
+│       ├── api/               # 请求封装与 token 刷新
+│       ├── layouts/
+│       ├── pages/             # 文档、搜索、问答、图谱、管理台
+│       └── components/
+├── packages/shared/             # 生成 API 类型 + 跨端常量
+├── scripts/                     # 500 行门禁等 CI 辅助
+└── .github/workflows/           # CI
 ```
 
 ## 快速开始
 
 ### 环境要求
 
-- Node.js 22
-- pnpm 9+
+- Node.js 24
+- pnpm 12+
 - Docker Compose v2
 - 建议 4 核 8 GiB 以上（Elasticsearch、Neo4j、MongoDB、RabbitMQ 同时运行）
 
-### 1. 启动基础设施
+### 1. 安装 workspace 依赖
 
 ```bash
-cd server
+pnpm install
+```
+
+### 2. 启动基础设施
+
+```bash
+cd apps/api
 cp .env.example .env
 docker compose up -d
+# 或回根目录：pnpm infra:up
 ```
 
 首次启动会拉取 PostgreSQL(pgvector)、MongoDB、Redis、RabbitMQ、Elasticsearch（本地构建，带 IK 分词）、RustFS、Neo4j。
 
-### 2. 启动服务端
+### 3. 启动服务端
 
 ```bash
-cd server
-pnpm install
-pnpm start:dev
+pnpm dev:api
 ```
 
-服务监听 `http://localhost:3000`。
+服务监听 `http://localhost:3000`；健康检查 `/health`、`/ready`，接口文档 `/docs`、`/openapi.json`。
 
-### 3. 启动前端
+### 4. 启动前端
 
 ```bash
-cd client
-pnpm install
-pnpm dev
+pnpm dev:web
 ```
 
 浏览器打开 `http://localhost:5173`，开发环境 `/api` 代理到 3000。
+
+### 5. API 契约与 CI
+
+- Swagger UI：`http://localhost:3000/docs`；机器可读契约：`/openapi.json`
+- 共享类型 / 常量：`packages/shared`
+- `pnpm openapi:generate`：生成 `packages/shared/openapi.json` 与 `src/api-types.d.ts`
+- `pnpm openapi:check`：CI 检查生成 diff
+- `pnpm lint` / `pnpm ci`：根 lint、类型、测试、构建、OpenAPI、500 行门禁
+
+### 6. 验证
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm openapi:check
+pnpm check:file-size
+# 或一次跑完：pnpm ci
+```
 
 ### 预置账号
 
@@ -225,9 +251,9 @@ pnpm dev
 - **MQ 没有重试与死信队列**：消费失败时 `nack` 不重回队列，索引任务会丢失
 - **权限计算没有缓存**：每次鉴权会查询用户角色与权限，QPS 高时会成为瓶颈
 - **refresh token 不可撤销**：无状态签发，改密或封禁后旧 token 在有效期内仍可用
-- **前后端契约手工维护**：前端 `types.ts` 为手写类型，未从 OpenAPI 生成，存在漂移风险
+- **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`
 - **评测 baseline 过期**：`eval:rag` / `eval:retrieval` / `eval:ci` 已接入，但 baseline 仍是旧 git SHA 的结果
-- **新模块未全部接完**：library / observability / telemetry / social 等已入库，部分还没注册到 `AppModule` 或没有对应表
+- **新模块未全部接完**：library / observability 已注册；telemetry / social 等仍可能没有对应表
 - **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现
 - **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用
 - **单机基础设施**：本地 compose 为单节点，不具备生产级高可用

@@ -1,0 +1,13 @@
+# 存量超 500 行文件；新增文件不得加入这里，必须拆分。
+# 生成文件也在这里（不要手改）。
+packages/shared/src/api-types.d.ts
+apps/api/src/pipeline/graph-build.service.ts
+apps/web/src/components/ChatMessageParts.tsx
+apps/web/src/pages/admin/ObservabilityPage.tsx
+apps/api/src/ai/ai-stream.service.ts
+apps/api/src/observability/observability.service.ts
+apps/api/src/document/document.service.ts
+apps/web/src/types.ts
+apps/api/src/observability/verdict.ts
+apps/api/src/pipeline/vector-index.service.ts
+apps/api/src/library/library.service.ts

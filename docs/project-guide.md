@@ -13,9 +13,9 @@
 面向团队内部的知识库：文档上传/解析/审核发布 → 分块/向量化/ES 索引/Neo4j 图谱 →
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
-当前阶段：阶段 A 批次 1/2/3 已提交（稳定性 + 主链路）；阶段 B 批次 4（monorepo 1a）
-已实施、待提交；BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；后续
-OpenAPI / CI / 索引 alias / MQ / migration 后置。
+当前阶段：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）已提交；
+批次 5（shared / OpenAPI / CI）已提交；BOT-1/2/7/10 已通过本机真实栈
+（`pnpm test:e2e:bot`，4 tests）；索引 alias / MQ / migration 后置。
 
 ## 技术栈
 
@@ -48,6 +48,9 @@ apps/api/src/
 apps/api/scripts/              # seed 文档、语料、reindex
 apps/api/init-scripts/         # PostgreSQL 建表与预置数据
 apps/api/docker-compose.yml    # 本地基础设施
+packages/shared/src/           # 生成 API 类型 + 跨端角色/权限/状态常量
+scripts/                       # CI 辅助（500 行门禁等）
+.github/workflows/             # GitHub Actions
 ```
 
 ## 设计文档
@@ -69,8 +72,8 @@ cd apps/api && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test             # Jest，rootDir=src；当前 8 个 .spec.ts / 89 tests
-pnpm --dir apps/api test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
+pnpm --dir apps/api test             # Jest，rootDir=src；当前 9 个 .spec.ts / 91 tests
+pnpm --dir apps/api test:e2e         # 当前 7 suites / 38 tests（含阶段 A API 契约）
 pnpm --dir apps/api eval:rag         # 端到端实验
 pnpm --dir apps/api eval:retrieval   # 检索消融
 pnpm --dir apps/api eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
@@ -83,6 +86,11 @@ pnpm --dir apps/web build
 # 根目录快捷脚本
 pnpm typecheck                       # 两端 tsc
 pnpm build                           # 两端构建
+pnpm lint                            # ESLint（后端 warning 基线）+ oxlint（前端）
+pnpm openapi:generate                # 生成 packages/shared/openapi.json + api-types.d.ts
+pnpm openapi:check                   # 生成后 git diff，CI 用
+pnpm check:file-size                 # 只检查新增 / 修改代码文件是否超 500 行
+pnpm ci                              # 本地跑与 CI 相同的验证链
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 pnpm eval:retrieval
@@ -117,9 +125,10 @@ pnpm eval:ci
 
 ## 测试现状与目标
 
-现状：`apps/api/src` 下有 8 个 `.spec.ts`（89 个测试通过），覆盖库可见性、LibraryService、
-反馈映射/服务、健康检查、检索指标和 `document-access`；`apps/api/test` 有 5 个 e2e（33 个测试，
-含阶段 A 库 / 反馈 / 健康 / 观测契约）；前端没有组件测试，client 构建通过。
+现状：`apps/api/src` 下有 9 个 `.spec.ts`（91 个测试通过），覆盖库可见性、LibraryService、
+反馈映射/服务、健康检查、shared 常量、检索指标和 `document-access`；`apps/api/test` 有
+7 个 e2e（38 个测试，含阶段 A 库 / 反馈 / 健康 / 观测 / OpenAPI / CI 契约）；
+前端没有组件测试，client 构建通过。
 `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本已接入并通过类型检查；真实运行需要
 基础设施和模型 Key。
 评测是独立的质量门禁，不是单测。
@@ -128,7 +137,7 @@ pnpm eval:ci
 
 1. **纯函数/服务层**：反馈到评测用例的映射已补；继续补 `HybridRetrievalService` 的排序/过滤/去重。
 2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限、员工反馈、管理端处理 / 提升 /
-   用例列表；后续补问答接口和 OpenAPI。
+   用例列表；批次 5 已接入 `/openapi.json` / `/docs` 与 `packages/shared` 生成类型。
 3. **E2E/BOT**：Playwright 主链路（登录 → 库 → 上传 → 发布 → 搜索 → 问答 → 引用 → 反馈）；
    BOT-1/2/7/10 已通过本机真实栈；阶段 B 再补其余 BOT。
 4. **评测门禁**：沿用 `eval:ci`；改检索/分块/模型必须跑；阶段 B 重跑 baseline。
@@ -138,17 +147,18 @@ pnpm eval:ci
 ## 已知坑
 
 - 已有阶段 A 的库可见性、反馈闭环、健康检查纯函数 / service / API 契约测试；
-  BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；仍没有 OpenAPI。
+  BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；OpenAPI 已接入，
+  但旧 `types.ts` 仍需逐步迁到生成类型。
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。
-- 前端 `types.ts` 手写，未从 OpenAPI 生成，存在漂移。
+- 前端 `types.ts` 仍是手写存量；新增 / 修改接口优先用 `@knowledge-hub/shared` 生成类型。
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交：`tsc` 0、89 单测、33 e2e、
-  client 构建通过；BOT-1/2/7/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
-  正常、Neo4j degraded。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交，批次 5 已提交：`tsc` 0、
+  91 单测、38 e2e、client 构建通过；BOT-1/2/7/10 已通过本机真实栈；`/ready` 实测
+  PG / ES / Redis 正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。

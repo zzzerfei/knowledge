@@ -1,3 +1,8 @@
+import type { components } from '@knowledge-hub/shared'
+
+/** OpenAPI 生成类型示例；新增 / 修改接口优先从这里取 responses/requestBodies。 */
+export type GeneratedLibraryItem = components['schemas']['LibraryItemDto']
+
 export interface AuthUser {
   userId: string
   username: string

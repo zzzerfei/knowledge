@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feature/ai-friendly-refactor
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: API contract tests
+        run: pnpm test:e2e
+
+      - name: Build
+        run: pnpm build
+
+      - name: OpenAPI generated diff
+        run: pnpm openapi:check
+
+      - name: File size guard
+        run: pnpm check:file-size
+        env:
+          FILE_SIZE_BASE: origin/${{ github.base_ref || 'main' }}

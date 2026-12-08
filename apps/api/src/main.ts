@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { startLangfuseTracing, shutdownLangfuseTracing } from './observability/langfuse';
+import { setupSwagger } from './openapi/swagger.config';
 
 async function bootstrap() {
   startLangfuseTracing();
@@ -21,6 +22,7 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
+  setupSwagger(app);
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();

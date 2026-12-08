@@ -15,7 +15,7 @@
 | `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `apps/api/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
 | 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载 |
-| 当前工作区 | 阶段 B 批次 4（monorepo）：`tsc` 0、89 个单测 / 33 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
+| 当前工作区 | 阶段 B 批次 5：`tsc` 0、91 个单测 / 38 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
 
 现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
 需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。

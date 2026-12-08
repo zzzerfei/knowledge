@@ -1,7 +1,7 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）已提交；
-  BOT-1/2/7/10 已通过本机真实栈（4 tests）
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交；批次 5（shared / OpenAPI / CI）
+  已实施、待提交；BOT-1/2/7/10 已通过本机真实栈（4 tests）
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -382,6 +382,9 @@ Playwright、CI。
 - **输入**：各 controller / DTO、前端 API 层、GitHub Actions
 - **验收标准**：AC-13, AC-14（B 部分）, AC-15, AC-16
 - **交接物**：`/openapi.json` + `/docs`、`packages/shared`、根 lint / typecheck / test / build、CI、500 行 allowlist
+- **状态（2026-12-08）**：已实施并提交；`/openapi.json` 与 `/docs` 200；`packages/shared`
+  导出角色 / 权限 / 文档状态 / 库可见性常量与生成的 `api-types.d.ts`；根 `lint` / `ci`、
+  GitHub Actions、500 行门禁已接；91 单测 / 38 契约 / BOT 4 通过。
 
 **批次 6（阶段 B）：索引 / 队列 / 评测 / 部署准备**
 

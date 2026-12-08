@@ -29,10 +29,10 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 ## 这个项目的现状
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
-- 缺口：BOT / 真实栈验证 / OpenAPI / TypeORM migration 流程还没有；
+- 缺口：OpenAPI / TypeORM migration 流程还没有；BOT-1/2 已通过本机真实栈，BOT-7/10 待 A2/A3；
   `ai-stream.service.ts` 等大文件难维护；MQ 无重试/DLQ。
 - 阶段 A 批次 1 已提交：`tsc` 0 错误、66 个单测 / 14 个 e2e 通过、client `tsc -b` /
-  Vite 构建通过；BOT-1/2 脚手架已接入（`pnpm test:e2e:bot`），待真实栈运行。
+  Vite 构建通过；BOT-1/2 已通过本机真实栈（`pnpm test:e2e:bot`，2 tests）。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
 - 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。

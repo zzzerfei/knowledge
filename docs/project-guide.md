@@ -13,9 +13,9 @@
 面向团队内部的知识库：文档上传/解析/审核发布 → 分块/向量化/ES 索引/Neo4j 图谱 →
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
-当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；BOT-1/2 脚手架已接入
-（`pnpm test:e2e:bot`），待起基础设施做真实栈验证；阶段 B（monorepo / OpenAPI / CI /
-索引 alias / MQ / migration）后置。
+当前阶段：阶段 A 批次 1 已提交（库级可见性 + 多团队 + API 契约）；BOT-1/2 已通过本机
+真实栈（`pnpm test:e2e:bot`，2 tests）；阶段 B（monorepo / OpenAPI / CI / 索引 alias /
+MQ / migration）后置。
 
 ## 技术栈
 
@@ -123,15 +123,15 @@ pnpm eval:ci
 1. **纯函数/服务层**：继续补 `HybridRetrievalService` 的排序/过滤/去重和反馈用例映射。
 2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限；后续补问答和反馈接口。
 3. **E2E/BOT**：Playwright 主链路（登录 → 库 → 上传 → 发布 → 搜索 → 问答 → 引用 → 反馈）；
-   阶段 A 先跑 BOT-1/2/7/10。
+   BOT-1/2 已通过本机真实栈；BOT-7/10 随阶段 A2/A3 补。
 4. **评测门禁**：沿用 `eval:ci`；改检索/分块/模型必须跑；阶段 B 重跑 baseline。
 
 原则：外部模型和 MinerU 在测试里 fake；真实调用只进 nightly eval。
 
 ## 已知坑
 
-- 已有阶段 A 的库可见性纯函数 / service / API 契约测试；BOT-1/2 脚手架已接入
-  （`pnpm test:e2e:bot`），待真实栈跑通；仍没有 OpenAPI。
+- 已有阶段 A 的库可见性纯函数 / service / API 契约测试；BOT-1/2 已通过本机真实栈
+  （`pnpm test:e2e:bot`，2 tests）；BOT-7/10 待 A2/A3；仍没有 OpenAPI。
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。
@@ -139,7 +139,7 @@ pnpm eval:ci
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1 已提交：`tsc` 0、66 单测、14 e2e、client 构建通过；BOT / 真实栈待验证。
+- 阶段 A 批次 1 已提交：`tsc` 0、66 单测、14 e2e、client 构建通过；BOT-1/2 已通过本机真实栈。
 - `library` 已注册到 `AppModule`；`observability` / `telemetry` / `social` 等仍可能没注册
   或没有对应表；改动前先确认依赖是否接完。
 - baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。

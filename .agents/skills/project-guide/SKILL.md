@@ -25,7 +25,7 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
 - 分支：`feature/ai-friendly-refactor`。
 - **阶段 A 批次 1 已提交**：库级可见性 + 多团队关联 + 库级检索过滤 + API 契约测试。
 - 验证：`tsc` 0 错误；66 个单测 / 14 个 e2e 通过；client `tsc -b` / Vite 构建通过；
-  BOT-1/2 脚手架已接入（`pnpm test:e2e:bot`），待真实栈运行（需要先起基础设施）。
+  BOT-1/2 已通过本机真实栈（`pnpm test:e2e:bot`，2 tests）。
 - 阶段 B（monorepo / OpenAPI / CI / 索引 alias / MQ DLQ / migration）后置。
 - 新模块：`library` 已注册到 `AppModule`；`observability` / `telemetry` / `social` 等
   仍可能没注册或没有对应表，改之前先确认依赖接完。
@@ -113,7 +113,7 @@ pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 +
 | ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
 | ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
 | ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
-| ④ E2E / BOT | Playwright（阶段 A 先跑 BOT-1/2/7/10；阶段 B 补齐） | `pnpm test:e2e:bot`（脚手架已接入；需真实栈） |
+| ④ E2E / BOT | Playwright（BOT-1/2 已通过；7/10 待 A2/A3；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
@@ -168,5 +168,5 @@ pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 +
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 阶段 A 批次 1 已提交；BOT / 真实栈验证还没跑。新模块仍可能没注册或没建表，不要假设它们能跑。
+- 阶段 A 批次 1 已提交；BOT-1/2 已通过本机真实栈；BOT-7/10 待 A2/A3。新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

@@ -6,20 +6,10 @@ import { MailerModule } from '@nestjs-modules/mailer';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DocumentModule } from './document/document.module';
-import { DocumentEntity } from './document/entities/document.entity';
-import { DocumentReviewEntity } from './document/entities/document-review.entity';
 import { LibraryModule } from './library/library.module';
-import { LibraryEntity } from './library/entities/library.entity';
 import { AuthModule } from './auth/auth.module';
-import { UserEntity } from './user/entities/user.entity';
-import { RoleEntity } from './user/entities/role.entity';
-import { UserRoleEntity } from './user/entities/user-role.entity';
-import { PermissionEntity } from './user/entities/permission.entity';
-import { RolePermissionEntity } from './user/entities/role-permission.entity';
-import { UserPermissionEntity } from './user/entities/user-permission.entity';
-import { TeamEntity } from './team/entities/team.entity';
-import { TeamMemberEntity } from './team/entities/team-member.entity';
 import { TeamModule } from './team/team.module';
+import { DATABASE_ENTITIES } from './database/entities';
 import { RedisModule } from './redis/redis.module';
 import { MqModule } from './mq/mq.module';
 import { PipelineModule } from './pipeline/pipeline.module';
@@ -29,10 +19,6 @@ import { AiModule } from './ai/ai.module';
 import { GraphModule } from './graph/graph.module';
 import { HealthModule } from './health/health.module';
 import { ObservabilityModule } from './observability/observability.module';
-import { AiSessionEntity } from './ai/entities/ai-session.entity';
-import { AiMessageEntity } from './ai/entities/ai-message.entity';
-import { AiFeedbackEntity } from './ai/entities/ai-feedback.entity';
-import { EvalCaseEntity } from './ai/entities/eval-case.entity';
 
 @Module({
   imports: [
@@ -67,23 +53,8 @@ import { EvalCaseEntity } from './ai/entities/eval-case.entity';
         username: config.get<string>('POSTGRES_USER', 'user'),
         password: config.get<string>('POSTGRES_PASSWORD', '123456'),
         database: config.get<string>('POSTGRES_DB', 'knowledge_hub'),
-        entities: [
-          DocumentEntity,
-          DocumentReviewEntity,
-          LibraryEntity,
-          UserEntity,
-          RoleEntity,
-          UserRoleEntity,
-          PermissionEntity,
-          RolePermissionEntity,
-          UserPermissionEntity,
-          TeamEntity,
-          TeamMemberEntity,
-          AiSessionEntity,
-          AiMessageEntity,
-          AiFeedbackEntity,
-          EvalCaseEntity,
-        ],
+        entities: DATABASE_ENTITIES,
+        migrationsRun: false,
         synchronize: false,
       }),
     }),

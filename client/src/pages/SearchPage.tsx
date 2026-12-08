@@ -6,9 +6,9 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { Button, Empty, Input, Pagination, Select, Space, Tag, message } from 'antd'
-import { categoryApi, searchApi } from '../api'
+import { categoryApi, libraryApi, searchApi } from '../api'
 import { ApiError } from '../api/client'
-import type { SearchHit } from '../types'
+import type { LibraryItem, SearchHit } from '../types'
 import { DOC_STATUS, flattenCategories, formatTime, safeHighlight, visibilityMeta } from '../utils'
 import { FileTypeIcon } from '../components/FileTypeIcon'
 
@@ -17,6 +17,8 @@ export default function SearchPage() {
   const [keyword, setKeyword] = useState('')
   const [categoryId, setCategoryId] = useState<string>()
   const [categories, setCategories] = useState<{ value: string; label: string }[]>([])
+  const [libraryId, setLibraryId] = useState<string>()
+  const [libraries, setLibraries] = useState<LibraryItem[]>([])
   const [status, setStatus] = useState<number | undefined>()
   const [page, setPage] = useState(1)
   const [pageSize] = useState(10)
@@ -32,6 +34,10 @@ export default function SearchPage() {
         setCategories(flattenCategories(tree).map((item) => ({ value: item.id, label: item.label }))),
       )
       .catch(() => undefined)
+    libraryApi
+      .list()
+      .then(setLibraries)
+      .catch(() => setLibraries([]))
   }, [])
 
   async function runSearch(nextPage = 1) {
@@ -48,6 +54,7 @@ export default function SearchPage() {
         page: nextPage,
         pageSize,
         categoryId: categoryId || undefined,
+        libraryId: libraryId || undefined,
       })
       const filtered = status === undefined ? res.items : res.items.filter((x) => x.status === status)
       setItems(filtered)
@@ -64,7 +71,7 @@ export default function SearchPage() {
   return (
     <div className="kh-page">
       <p className="kh-access-hint">
-        只会检索你有权限的已发布文档：公开、所在团队，以及自己写的。
+        只会检索你有可见性的知识库里的已发布文档，以及你自己写的。
       </p>
       <div className="kh-search-bar">
         <Input
@@ -91,6 +98,17 @@ export default function SearchPage() {
         />
         <Select
           allowClear
+          style={{ width: 200 }}
+          placeholder="知识库"
+          value={libraryId}
+          onChange={setLibraryId}
+          options={libraries.map((library) => ({
+            value: library.id,
+            label: library.name,
+          }))}
+        />
+        <Select
+          allowClear
           style={{ width: 160 }}
           placeholder="文档状态"
           value={status}
@@ -105,6 +123,7 @@ export default function SearchPage() {
         <Button
           onClick={() => {
             setCategoryId(undefined)
+            setLibraryId(undefined)
             setStatus(undefined)
           }}
         >

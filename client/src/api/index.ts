@@ -140,6 +140,7 @@ export const searchApi = {
     page?: number
     pageSize?: number
     categoryId?: string
+    libraryId?: string
     authorId?: string
   }) => post<PageResult<SearchHit>>('/search', body),
 }

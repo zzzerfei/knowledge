@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Checkbox, Input, Select, Space, Table, Tag, Upload, message } from 'antd'
-import { categoryApi, documentApi } from '../api'
+import { categoryApi, documentApi, libraryApi } from '../api'
 import { ApiError } from '../api/client'
-import type { DocumentItem } from '../types'
+import type { DocumentItem, LibraryItem } from '../types'
 import { useAuth } from '../auth'
 import {
   DOC_STATUS,
@@ -18,10 +18,14 @@ import { FileTypeIcon, fileTypeLabel } from '../components/FileTypeIcon'
 export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
   const user = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const libraryId = searchParams.get('libraryId') || undefined
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<number | undefined>()
   const [categoryId, setCategoryId] = useState<string>()
   const [categories, setCategories] = useState<{ value: string; label: string }[]>([])
+  const [libraries, setLibraries] = useState<LibraryItem[]>([])
+  const [uploadLibraryId, setUploadLibraryId] = useState<string>()
   const [mineOnly, setMineOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -39,6 +43,7 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
         title: title.trim() || undefined,
         status,
         categoryId,
+        libraryId,
         mine: mine ? 1 : undefined,
         authorId: !mine && mineOnly ? user?.userId : undefined,
       })
@@ -59,10 +64,14 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
         setCategories(flattenCategories(tree).map((item) => ({ value: item.id, label: item.label }))),
       )
       .catch(() => undefined)
+    libraryApi
+      .list()
+      .then(setLibraries)
+      .catch(() => setLibraries([]))
     void load(1)
-    // 可见文档 / 我的文档是同一个组件，mine 变化时要重新查询
+    // 可见文档 / 我的文档是同一个组件，mine 或库筛选变化时要重新查询
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mine])
+  }, [mine, libraryId])
 
   return (
     <div className="kh-page">
@@ -114,6 +123,17 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
             <Button type="primary" onClick={() => navigate('/documents/new')}>
               新建文档
             </Button>
+            <Select
+              allowClear
+              placeholder="上传到知识库（默认库）"
+              style={{ width: 210 }}
+              value={uploadLibraryId}
+              onChange={setUploadLibraryId}
+              options={libraries.map((library) => ({
+                value: library.id,
+                label: library.name,
+              }))}
+            />
             <Upload
               showUploadList={false}
               disabled={uploading}
@@ -121,6 +141,7 @@ export default function DocumentsPage({ mine = false }: { mine?: boolean }) {
                 if (uploading) return false
                 const form = new FormData()
                 form.append('file', file)
+                if (uploadLibraryId) form.append('libraryId', uploadLibraryId)
                 setUploading(true)
                 const pending = message.loading('正在解析，请留在此页', 0)
                 try {

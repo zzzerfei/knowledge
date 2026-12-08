@@ -18,10 +18,11 @@ import {
   Tooltip,
   message,
 } from 'antd'
-import { libraryApi } from '../api'
+import { libraryApi, teamApi } from '../api'
 import { ApiError } from '../api/client'
-import type { LibraryItem } from '../types'
-import { formatTime } from '../utils'
+import type { LibraryItem, TeamItem } from '../types'
+import { useAuth } from '../auth'
+import { flattenTeams, formatTime, isAdmin } from '../utils'
 
 const REBUILD_META: Record<string, { color: string; label: string }> = {
   idle: { color: 'default', label: '未重建' },
@@ -33,7 +34,7 @@ const REBUILD_META: Record<string, { color: string; label: string }> = {
 type LibraryForm = {
   name: string
   description?: string
-  teamId?: string
+  teamIds?: string[]
   isPublic: boolean
   chunkStrategy: 'fixed' | 'heading'
   chunkSize: number
@@ -45,7 +46,9 @@ type LibraryForm = {
 
 export default function LibrariesPage() {
   const navigate = useNavigate()
+  const user = useAuth()
   const [items, setItems] = useState<LibraryItem[]>([])
+  const [teams, setTeams] = useState<TeamItem[]>([])
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState<LibraryItem | null>(null)
   const [open, setOpen] = useState(false)
@@ -65,14 +68,18 @@ export default function LibrariesPage() {
 
   useEffect(() => {
     void load()
-  }, [])
+    const teamsReq = isAdmin(user)
+      ? teamApi.tree().then(flattenTeams)
+      : teamApi.mine()
+    teamsReq.then(setTeams).catch(() => setTeams([]))
+  }, [user])
 
   function openCreate() {
     setEditing(null)
     form.setFieldsValue({
       name: '',
       description: '',
-      teamId: '',
+      teamIds: [],
       isPublic: false,
       chunkStrategy: 'fixed',
       chunkSize: 512,
@@ -89,7 +96,11 @@ export default function LibrariesPage() {
     form.setFieldsValue({
       name: item.name,
       description: item.description ?? '',
-      teamId: item.teamId ?? '',
+      teamIds: item.teamIds?.length
+        ? item.teamIds
+        : item.teamId
+          ? [item.teamId]
+          : [],
       isPublic: item.isPublic,
       chunkStrategy: item.chunkStrategy,
       chunkSize: item.chunkSize,
@@ -103,7 +114,7 @@ export default function LibrariesPage() {
 
   async function submit() {
     const values = await form.validateFields()
-    const body = { ...values, teamId: values.teamId?.trim() || undefined }
+    const body = { ...values, teamIds: values.teamIds ?? [] }
     setSaving(true)
     try {
       if (editing) {
@@ -283,8 +294,20 @@ export default function LibrariesPage() {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item label="团队 ID（可选）" name="teamId">
-                <Input placeholder="填写后团队内成员可读" />
+              <Form.Item
+                label="关联团队（可多个）"
+                name="teamIds"
+                extra="关联团队的成员可读；不选则仅负责人和管理员可读"
+              >
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="选择团队"
+                  options={teams.map((team) => ({
+                    value: team.id,
+                    label: team.teamName,
+                  }))}
+                />
               </Form.Item>
             </Col>
           </Row>

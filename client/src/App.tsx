@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import SearchPage from './pages/SearchPage'
 import DocumentsPage from './pages/DocumentsPage'
+import LibrariesPage from './pages/LibrariesPage'
 import DocumentDetailPage from './pages/DocumentDetailPage'
 import DocumentEditPage from './pages/DocumentEditPage'
 import ChatPage from './pages/ChatPage'
@@ -51,6 +52,14 @@ export default function App() {
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route
+          path="libraries"
+          element={
+            <Perm code="document:list">
+              <LibrariesPage />
+            </Perm>
+          }
+        />
         <Route
           path="documents"
           element={

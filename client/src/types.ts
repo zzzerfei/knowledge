@@ -31,6 +31,7 @@ export interface DocumentItem {
   content?: string
   categoryId?: string | null
   categoryName?: string | null
+  libraryId?: string | null
   teamId?: string | null
   authorId?: string | null
   tags?: string | null
@@ -54,6 +55,7 @@ export interface SearchHit {
   title: string
   summary?: string | null
   categoryId?: string | null
+  libraryId?: string | null
   tags?: string | null
   authorId?: string | null
   teamId?: string | null
@@ -309,6 +311,7 @@ export interface LibraryItem {
   description?: string | null
   ownerId?: string | null
   teamId?: string | null
+  teamIds?: string[]
   isPublic: boolean
   chunkStrategy: 'fixed' | 'heading'
   chunkSize: number

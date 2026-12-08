@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, Empty, Form, Input, Select, Spin, Switch, message } from 'antd'
-import { categoryApi, documentApi, teamApi } from '../api'
+import { Button, Empty, Form, Input, Select, Spin, message } from 'antd'
+import { categoryApi, documentApi, libraryApi } from '../api'
 import { ApiError } from '../api/client'
-import type { DocumentItem, TeamItem } from '../types'
+import type { DocumentItem, LibraryItem } from '../types'
 import { useAuth } from '../auth'
-import { canWriteDocument, flattenCategories, flattenTeams, isAdmin } from '../utils'
+import { canWriteDocument, flattenCategories } from '../utils'
 
 export default function DocumentEditPage() {
   const { id } = useParams()
@@ -15,22 +15,22 @@ export default function DocumentEditPage() {
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(!isNew)
   const [forbidden, setForbidden] = useState(false)
-  const [teams, setTeams] = useState<TeamItem[]>([])
+  const [libraries, setLibraries] = useState<LibraryItem[]>([])
   const [categories, setCategories] = useState<{ value: string; label: string }[]>([])
   const [doc, setDoc] = useState<DocumentItem | null>(null)
 
   useEffect(() => {
-    const req = isAdmin(user)
-      ? teamApi.tree().then(flattenTeams)
-      : teamApi.mine()
-    req.then(setTeams).catch(() => setTeams([]))
+    libraryApi
+      .list()
+      .then(setLibraries)
+      .catch(() => setLibraries([]))
     categoryApi
       .tree()
       .then((tree) =>
         setCategories(flattenCategories(tree).map((item) => ({ value: item.id, label: item.label }))),
       )
       .catch(() => setCategories([]))
-  }, [user])
+  }, [])
 
   useEffect(() => {
     if (!id) return
@@ -48,8 +48,7 @@ export default function DocumentEditPage() {
           summary: next.summary,
           tags: next.tags,
           categoryId: next.categoryId || undefined,
-          isPublic: next.isPublic,
-          teamId: next.teamId || undefined,
+          libraryId: next.libraryId || undefined,
           content: next.content,
         })
       })
@@ -64,16 +63,16 @@ export default function DocumentEditPage() {
       .finally(() => setLoading(false))
   }, [id, form, user])
 
-  const teamOptions = useMemo(() => {
-    const options = teams.map((team) => ({
-      value: team.id,
-      label: team.teamName,
+  const libraryOptions = useMemo(() => {
+    const options = libraries.map((library) => ({
+      value: library.id,
+      label: library.name,
     }))
-    if (doc?.teamId && !options.some((item) => item.value === doc.teamId)) {
-      options.push({ value: doc.teamId, label: '当前团队' })
+    if (doc?.libraryId && !options.some((item) => item.value === doc.libraryId)) {
+      options.push({ value: doc.libraryId, label: '当前知识库' })
     }
     return options
-  }, [teams, doc?.teamId])
+  }, [libraries, doc?.libraryId])
 
   if (loading) {
     return (
@@ -97,19 +96,18 @@ export default function DocumentEditPage() {
     <div className="kh-page">
       <h2 style={{ marginTop: 0 }}>{isNew ? '新建文档' : '编辑文档'}</h2>
       <p className="kh-access-hint">
-        公开：所有登录用户可见。指定团队：发布后团队成员可见。都不选：仅自己可见。
+        文档的可见性由所属知识库决定；不选知识库时落到默认知识库。
       </p>
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ isPublic: false, content: '' }}
+        initialValues={{ content: '' }}
         onFinish={async (values: {
           title: string
           summary?: string
           tags?: string
           categoryId?: string
-          isPublic: boolean
-          teamId?: string
+          libraryId?: string
           content: string
         }) => {
           try {
@@ -119,8 +117,7 @@ export default function DocumentEditPage() {
               summary: values.summary || undefined,
               tags: values.tags || undefined,
               categoryId: values.categoryId || null,
-              isPublic: values.isPublic,
-              teamId: values.teamId || null,
+              libraryId: values.libraryId || undefined,
             }
             if (isNew) {
               const created = await documentApi.create({
@@ -152,27 +149,14 @@ export default function DocumentEditPage() {
           <Select allowClear placeholder="选择分类" options={categories} />
         </Form.Item>
         <Form.Item
-          name="isPublic"
-          label="公开"
-          valuePropName="checked"
-          extra="打开后，已发布文档对所有登录用户可见"
-        >
-          <Switch />
-        </Form.Item>
-        <Form.Item
-          name="teamId"
-          label="所属团队"
-          extra={
-            teamOptions.length
-              ? '发布后，该团队成员可见（即使未公开）'
-              : '你尚未加入任何团队，只能设为公开或仅自己可见'
-          }
+          name="libraryId"
+          label="所属知识库"
+          extra="文档继承知识库的可见性；只能选择你有权访问的库"
         >
           <Select
             allowClear
-            placeholder="不指定则仅自己可见（未公开时）"
-            options={teamOptions}
-            disabled={!teamOptions.length}
+            placeholder="不选则使用默认知识库"
+            options={libraryOptions}
           />
         </Form.Item>
         <Form.Item name="content" label="正文（Markdown）" rules={[{ required: true }]}>

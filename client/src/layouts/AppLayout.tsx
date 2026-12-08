@@ -4,6 +4,7 @@ import {
   ApartmentOutlined,
   BellOutlined,
   ClusterOutlined,
+  DatabaseOutlined,
   FileTextOutlined,
   HomeOutlined,
   MenuFoldOutlined,
@@ -65,6 +66,7 @@ export default function AppLayout() {
     ) {
       return '/documents'
     }
+    if (location.pathname.startsWith('/libraries')) return '/libraries'
     if (location.pathname.startsWith('/search')) return '/search'
     if (location.pathname.startsWith('/chat')) return '/chat'
     if (location.pathname.startsWith('/graph')) return '/graph'
@@ -80,11 +82,15 @@ export default function AppLayout() {
     ]
     if (can(user, 'document:list')) {
       items.push({ key: '/documents', label: '文档管理', icon: <FileTextOutlined /> })
+      items.push({ key: '/libraries', label: '知识库', icon: <DatabaseOutlined /> })
     }
     if (can(user, 'search')) {
       items.push({ key: '/search', label: '文档搜索', icon: <SearchOutlined /> })
       items.push({ key: '/chat', label: 'AI智能问答', icon: <MessageOutlined /> })
-      items.push({ key: '/graph', label: '知识图谱', icon: <ClusterOutlined /> })
+      // 图谱本期只对管理员开放
+      if (isAdmin(user)) {
+        items.push({ key: '/graph', label: '知识图谱', icon: <ClusterOutlined /> })
+      }
     }
     if (can(user, 'profile')) {
       items.push({ key: '/profile', label: '个人中心', icon: <UserOutlined /> })
@@ -107,6 +113,12 @@ export default function AppLayout() {
         items.push({ key: '/admin/reviews', icon: <BellOutlined />, label: '审核工作台' })
       }
       return { title: '文档管理', items }
+    }
+    if (topKey === '/libraries') {
+      return {
+        title: '知识库',
+        items: [{ key: '/libraries', icon: <DatabaseOutlined />, label: '知识库' }],
+      }
     }
     if (topKey === '/search') {
       return {

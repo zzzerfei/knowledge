@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:bot": "sh -c 'if [ -d node_modules/.vite ]; then mv node_modules/.vite /tmp/kh-vite-cache-$(date +%s); fi; vite --port 5175 --strictPort'",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

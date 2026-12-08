@@ -7,7 +7,7 @@ import {
 } from '@playwright/test';
 
 const API_URL = process.env.KH_API_URL ?? 'http://127.0.0.1:3000';
-const WEB_URL = process.env.KH_WEB_URL ?? 'http://127.0.0.1:5173';
+const WEB_URL = process.env.KH_WEB_URL ?? 'http://127.0.0.1:5175';
 const PASSWORD = '123456';
 
 type SeedData = {
@@ -272,6 +272,15 @@ async function seedPhaseA(): Promise<SeedData> {
       libB,
     );
 
+    // 上一次失败可能已经发布但没有进搜索索引；触发库重建补齐 RAG + Search
+    for (const libId of [libPublic, libA, libB]) {
+      try {
+        await call(ctx, 'POST', `/libraries/${libId}/reindex`, admin, {});
+      } catch {
+        // 已在重建中时忽略，后面等待搜索索引即可
+      }
+    }
+
     await waitForSearch(ctx, admin, 'BOT-PUBLIC-SECRET', 'BOT 公开文档');
     await waitForSearch(ctx, admin, 'BOT-TEAM-A-SECRET', 'BOT 团队A文档');
     await waitForSearch(ctx, admin, 'BOT-TEAM-B-SECRET', 'BOT 团队B文档');
@@ -297,7 +306,7 @@ async function uiLogin(page: Page, username: string): Promise<void> {
   await page.goto('/login');
   await page.getByPlaceholder('用户名').fill(username);
   await page.getByPlaceholder('密码').fill(PASSWORD);
-  await page.getByRole('button', { name: '登录' }).click();
+  await page.getByRole('button', { name: /登\s*录/ }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
@@ -319,12 +328,12 @@ test.describe('阶段 A BOT：库级可见性', () => {
     await expect(page.getByText('BOT 团队B库', { exact: true })).toHaveCount(0);
 
     await page.goto('/documents');
-    await expect(page.getByText('BOT 团队A文档', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('BOT 团队B文档', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('BOT 团队A文档').first()).toBeVisible();
+    await expect(page.getByText('BOT 团队B文档')).toHaveCount(0);
 
     // 直接带 B 库 ID 筛选，也不能越过可见性
     await page.goto(`/documents?libraryId=${seed.libB}`);
-    await expect(page.getByText('BOT 团队B文档', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('BOT 团队B文档')).toHaveCount(0);
 
     const contextB = await browser.newContext({ baseURL: WEB_URL });
     const pageB = await contextB.newPage();
@@ -335,8 +344,8 @@ test.describe('阶段 A BOT：库级可见性', () => {
     await expect(pageB.getByText('BOT 团队A库', { exact: true })).toHaveCount(0);
 
     await pageB.goto('/documents');
-    await expect(pageB.getByText('BOT 团队B文档', { exact: true }).first()).toBeVisible();
-    await expect(pageB.getByText('BOT 团队A文档', { exact: true })).toHaveCount(0);
+    await expect(pageB.getByText('BOT 团队B文档').first()).toBeVisible();
+    await expect(pageB.getByText('BOT 团队A文档')).toHaveCount(0);
 
     await contextB.close();
   });
@@ -346,7 +355,7 @@ test.describe('阶段 A BOT：库级可见性', () => {
     await page.goto('/search');
 
     const searchInput = page.getByPlaceholder('输入关键词，检索你有权限的文档');
-    const searchButton = page.getByRole('button', { name: '搜索' });
+    const searchButton = page.getByRole('button', { name: /搜\s*索/ });
 
     await searchInput.fill('BOT-TEAM-B-SECRET');
     await searchButton.click();

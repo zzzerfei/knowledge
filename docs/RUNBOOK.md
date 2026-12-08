@@ -1,7 +1,7 @@
 # 运行手册（RUNBOOK）
 
 > 面向本地开发与演示。设计背景见 [AI 友好设计](specs/2026-12-08-ai-friendly-design.md)。
-> 索引 alias / 重建 / 回滚已接好；TypeORM migration 和 MQ 重试 / DLQ 还没接。
+> 索引 alias / 重建 / 回滚、MQ 幂等 / 重试 / DLQ 已接好；TypeORM migration 还没接。
 
 ## 1. 状态
 
@@ -11,7 +11,7 @@
 | 健康检查 | `GET /health` + `GET /ready`（PG / ES / Redis 关键依赖） | 保留 |
 | 数据库迁移 | `init-scripts` 建表；`synchronize: false` | TypeORM migration 待接 |
 | 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
-| MQ 重试 / DLQ | 无；失败会丢任务 | 幂等 + 3 次重试 + DLQ |
+| MQ 重试 / DLQ | `messageId` 幂等 + 3 次重试 + `*.dlq` + `dlq:replay` | 多实例消费 / 监控告警 |
 | 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | 重跑 baseline |
 | trace | `trace_id` 贯穿聊天 / 反馈 / 观测 | 保留 |
 | MCP | 无 | Phase 4：可选只读薄端点 |
@@ -100,7 +100,7 @@ docker compose down -v       # 危险：删除所有卷和本地数据
 - `synchronize: false`；表结构由 `apps/api/init-scripts/` 初始化。
 - 新增字段 / 表必须先写 SQL 或 migration，不能依赖 `synchronize`。
 
-### 4.2 Phase 2 接入后
+### 4.2 待接入：TypeORM migration（批次 6c）
 
 ```bash
 pnpm --dir apps/api migration:run
@@ -166,23 +166,44 @@ pnpm --dir apps/api exec ts-node -O '{"module":"commonjs","moduleResolution":"no
 
 ## 6. MQ 与 DLQ
 
-### 6.1 当前
+### 6.1 拓扑
 
 - RabbitMQ 管理台：`http://localhost:15672`（guest / guest）。
 - 发布后三路 exchange：`rag.reindex.exchange`、`search.index.exchange`、`kg.graph.exchange`。
-- 消费失败时 `nack` 不重回队列，任务会丢；用 `scripts/reindex.ts` 或库重建补偿。
+- 业务队列：`kh.rag.reindex.queue`、`kh.search.index.queue`、`kh.kg.graph.queue`。
+- 死信交换机 `kh.dlx`（direct），每个业务队列对应 `<queue>.dlq`。
 
-### 6.2 待接入：重试 / DLQ
+### 6.2 消费行为
 
-- 每个业务队列配 `.dlq`。
-- 失败重试 3 次（指数退避），仍失败进 DLQ。
-- 重放：
+- 消息 payload 带 `messageId`，同时写入 AMQP `messageId` 属性。
+- 消费者幂等：Redis `SET NX` 抢占 `kh:mq:done:<queue>:<messageId>`；成功后标记
+  `done`（默认 7 天），失败释放，允许重试。
+- 崩溃后 RabbitMQ 带 `redelivered` 重投，可接管残留的 `processing` 标记。
+- 失败重试 3 次（500 / 1000 / 2000ms 指数退避），仍失败写入对应 DLQ。
+- DLQ envelope 保留来源 exchange / routingKey / payload / 错误 / 尝试次数。
+- 系统状态页会显示 DLQ 积压；有积压时诊断结论直接提示重放。
+
+可调环境变量：
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `MQ_MAX_RETRIES` | 3 | 首次失败后的重试次数 |
+| `MQ_RETRY_BACKOFF_MS` | 500 | 退避起点 |
+| `MQ_IDEMPOTENCY_TTL_SECONDS` | 604800 | done 标记保留时间 |
+| `MQ_PROCESSING_TTL_SECONDS` | 600 | 处理中抢占标记过期时间 |
+
+### 6.3 重放
 
 ```bash
-pnpm --dir apps/api dlq:replay --queue=rag.reindex.queue
+pnpm --dir apps/api dlq:replay -- --queue=all
+pnpm --dir apps/api dlq:replay -- --queue=rag --limit=100
 ```
 
-- 幂等键：`messageId` / `documentId + revision + pipeline`。
+`--queue` 支持 `all` / `rag` / `search` / `kg` 或完整队列名。重放会按原 exchange /
+routingKey 投回业务队列；如果根因未修复，消息会再次失败并回到 DLQ。重放后结合
+`scripts/reindex.ts` 或库重建补偿。
+
+发布时 MQ 不可用只记日志、不回滚文档状态；用重建脚本补偿。
 
 ## 7. 评测
 
@@ -229,7 +250,7 @@ docker compose logs -f neo4j
 | 启动报缺表 | `init-scripts` 未执行 / migration 未跑 | 重建本地库或跑 migration |
 | 端口冲突 | 3000 / 5173 / 5432 等被占用 | 改 `.env` 或 compose 端口 |
 | 前端请求 401 | token 过期 / 未登录 | 重新登录；检查 `JWT_SECRET` 是否改过 |
-| MQ 有消息但索引没更新 | consumer 失败且未重试 | 看 RabbitMQ 管理台；跑 `scripts/reindex.ts` 或库重建补偿 |
+| MQ 有消息但索引没更新 | consumer 失败 / 重试耗尽 | 看系统状态页 DLQ 积压；`dlq:replay` 重放，再跑 `scripts/reindex.ts` 或库重建补偿 |
 | 库重建一直失败 | 旧 concrete 索引未迁移 / ES 不可用 | 停 API 跑 `es:aliases:migrate`；看 `es` 容器日志和 `/admin/observability` |
 | 重建后搜索少了刚发布的文档 | 重建窗口内的新写入不在新版本 | 重建完成后对该文档补索引 / 再重建一次 |
 
@@ -246,7 +267,7 @@ git revert <sha>
 
 ### 10.2 数据库
 
-- Phase 2 后：`pnpm --dir apps/api migration:revert`。
+- TypeORM migration 接入后：`pnpm --dir apps/api migration:revert`。
 - 回滚前备份；expand → migrate → contract，避免一次性破坏性变更。
 
 ### 10.3 索引

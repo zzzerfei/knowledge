@@ -1,7 +1,7 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a 已提交；索引 alias / 重建 /
-  回滚已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；批次 6b–6e（MQ / migration /
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b 已提交；索引 alias 与 MQ
+  可靠性已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；批次 6c–6e（migration /
   评测 / 部署）待做
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
@@ -393,8 +393,8 @@ Playwright、CI。
 - **输入**：ES 索引、MQ consumer、SQL migration、eval baseline、docker-compose
 - **验收标准**：AC-11（B 部分）, AC-19, AC-20, AC-21, AC-22（B 部分）, AC-24
 - **交接物**：alias / reindex / rollback、DLQ 重放、migration 流程、新 baseline、反馈数据集、单机 compose、BOT-3/4/5/6/8/9
-- **进度（2026-12-08）**：6a（alias / 重建 / 回滚）已提交；6b MQ、6c TypeORM migration、
-  6d 数据 / 评测、6e 部署待做。
+- **进度（2026-12-08）**：6a（alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）已提交；
+  6c TypeORM migration、6d 数据 / 评测、6e 部署待做。
 
 **批次 6a（阶段 B）：ES 索引 alias / 重建 / 回滚**
 
@@ -405,6 +405,17 @@ Playwright、CI。
 - **状态（2026-12-08）**：已实施并提交（`8f24725`）；本机旧 concrete 索引已迁移为
   `kh_chunk_v1` / `kh_document_v1` 并保留 v0；重建串行化、全量成功才切别名；系统状态页
   展示当前 / 上一版并可回滚；97 单测 / 38 e2e / BOT 5 条通过，`pnpm verify` 全链路通过。
+
+**批次 6b（阶段 B）：MQ 幂等 / 重试 / DLQ / 重放**
+
+- **Goal**：消费失败不丢任务，重复投递不重复处理
+- **验收标准**：AC-20
+- **交接物**：`messageId`、Redis SET NX 幂等、指数退避重试、`*.dlq`、`dlq:replay`、
+  状态页 DLQ 积压、消费 / 重试 / DLQ / 重放测试
+- **状态（2026-12-08）**：已实施并提交（`dc086eb`）；消息带 `messageId`（同时写 AMQP
+  属性）；消费者用 Redis 抢占 + done 标记幂等，崩溃重投可接管；首次失败后重试 3 次
+  （500 / 1000 / 2000ms），耗尽进入 `*.dlq`；`pnpm --dir apps/api dlq:replay -- --queue=all`
+  重放；本机实测非法消息 4 次尝试后入 DLQ、重放后再次入 DLQ。
 
 ## 不在范围内
 

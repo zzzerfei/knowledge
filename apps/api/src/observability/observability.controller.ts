@@ -72,4 +72,10 @@ export class ObservabilityController {
   reindex(@Body() body: { documentIds?: string[]; stage?: ReindexStage }) {
     return this.service.reindex(body?.documentIds ?? [], body?.stage ?? "all");
   }
+
+  /** 别名回滚：新版本索引有问题时切回上一版本 */
+  @Post("aliases/rollback")
+  rollbackAliases(@Body() body: { target?: "chunk" | "document" | "both" }) {
+    return this.service.rollbackAliases(body?.target ?? "both");
+  }
 }

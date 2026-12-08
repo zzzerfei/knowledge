@@ -72,6 +72,76 @@ test.describe('阶段 A BOT：库级可见性与反馈闭环', () => {
     await expect(page.locator('.kh-hit', { hasText: 'BOT 团队B文档' })).toHaveCount(0);
   });
 
+  test('BOT-9 管理员重建库索引：别名切换后搜索生效', async ({ page }) => {
+    await uiLogin(page, 'admin');
+    await page.goto('/libraries');
+
+    const card = page.locator('.ant-card', { hasText: 'BOT 公开库' });
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: /重建索引/ }).click();
+    await expect(page.getByText(/已开始重建/)).toBeVisible();
+
+    // 异步重建：轮询库状态，直到 done（别名只在全部文档成功后切换）
+    const token = await page.evaluate(() =>
+      localStorage.getItem('kh_access_token'),
+    );
+
+    // 重建期间检索读旧别名，不应中断
+    const duringRebuild = await page.request.post(`${API_URL}/search`, {
+      headers: { Authorization: `Bearer ${token ?? ''}` },
+      data: { keyword: 'BOT-PUBLIC-SECRET' },
+    });
+    expect(duringRebuild.ok()).toBe(true);
+    expect(
+      (await duringRebuild.json()).items?.some(
+        (item: { title: string }) => item.title === 'BOT 公开文档',
+      ),
+    ).toBe(true);
+
+    await expect
+      .poll(
+        async () => {
+          const res = await page.request.get(`${API_URL}/libraries`, {
+            headers: { Authorization: `Bearer ${token ?? ''}` },
+          });
+          const items = (await res.json()) as Array<{
+            id: string;
+            rebuildStatus: string;
+          }>;
+          return items.find((item) => item.id === seed.libPublic)
+            ?.rebuildStatus;
+        },
+        { timeout: 180_000, intervals: [1000, 2000, 3000] },
+      )
+      .toBe('done');
+
+    await page.reload();
+    await expect(
+      page
+        .locator('.ant-card', { hasText: 'BOT 公开库' })
+        .getByText('已重建'),
+    ).toBeVisible();
+
+    // 系统状态展示别名当前版本与可回滚版本
+    await page.goto('/admin/observability');
+    const chunkAlias = page.getByTestId('alias-chunk');
+    const documentAlias = page.getByTestId('alias-document');
+    await expect(chunkAlias).toContainText('kh_chunk_v');
+    await expect(chunkAlias).toContainText('可回滚至');
+    await expect(documentAlias).toContainText('kh_document_v');
+    await expect(documentAlias).toContainText('可回滚至');
+
+    // 切别名后，搜索读的是新版本索引
+    await page.goto('/search');
+    await page
+      .getByPlaceholder('输入关键词，检索你有权限的文档')
+      .fill('BOT-PUBLIC-SECRET');
+    await page.getByRole('button', { name: /搜\s*索/ }).click();
+    await expect(
+      page.locator('.kh-hit', { hasText: 'BOT 公开文档' }).first(),
+    ).toBeVisible();
+  });
+
   test('BOT-7 管理员处理点踩反馈并提升为评测用例', async ({
     page,
     browser,

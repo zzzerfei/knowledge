@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Card, Space, Spin, Table, Tag, Tooltip, message } from "antd";
+import {
+  Button,
+  Card,
+  Popconfirm,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Tooltip,
+  message,
+} from "antd";
 import {
   ApartmentOutlined,
   DatabaseOutlined,
@@ -13,6 +23,7 @@ import { observabilityApi } from "../../api";
 import { ApiError } from "../../api/client";
 import type {
   AiTrendItem,
+  ObservabilityAliasState,
   ObservabilityGap,
   ObservabilityOverview,
   ObservabilityQuality,
@@ -169,6 +180,31 @@ function pct(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : `${value}%`;
 }
 
+/** 别名当前指向 / 可回滚版本；legacy 时提示先迁移，不展示回滚 */
+function AliasLine(props: {
+  label: string;
+  state: ObservabilityAliasState | null;
+  testId: string;
+}) {
+  const state = props.state;
+  if (!state) return null;
+  return (
+    <span data-testid={props.testId}>
+      {props.label}：
+      {state.legacyConcrete ? (
+        <Tag color="orange">旧索引待迁移 {state.currentIndex}</Tag>
+      ) : (
+        <Tag color="blue">{state.currentIndex ?? "—"}</Tag>
+      )}
+      {state.previousIndex ? (
+        <span style={{ color: "var(--kh-sub)", fontSize: 12, marginLeft: 8 }}>
+          可回滚至 {state.previousIndex}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export default function ObservabilityPage() {
   const [params] = useSearchParams();
   const requestedTrace = params.get("trace");
@@ -182,6 +218,7 @@ export default function ObservabilityPage() {
   const [gaps, setGaps] = useState<ObservabilityGap[]>([]);
   const [loading, setLoading] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
+  const [rollingBack, setRollingBack] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -237,6 +274,28 @@ export default function ObservabilityPage() {
     // openTrace 只依赖 traceId，不需要进依赖数组
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedTrace, latestTrace]);
+
+  async function rollbackAliases() {
+    setRollingBack(true);
+    try {
+      const result = await observabilityApi.rollbackAliases("both");
+      const failed = Object.entries(result).filter(([, item]) => !item.ok);
+      if (failed.length) {
+        message.error(
+          `回滚失败：${failed
+            .map(([key, item]) => `${key} ${item.error ?? ""}`)
+            .join("；")}`,
+        );
+      } else {
+        message.success("已回滚到上一版本");
+      }
+      await load();
+    } catch (error) {
+      message.error(error instanceof ApiError ? error.message : "回滚失败");
+    } finally {
+      setRollingBack(false);
+    }
+  }
 
   async function rebuild(
     documentIds: string[],
@@ -367,6 +426,32 @@ export default function ObservabilityPage() {
             </span>
           ))}
         </Space>
+        <div style={{ marginTop: 12 }}>
+          <Space size={[24, 8]} wrap>
+            <AliasLine
+              label="RAG 索引"
+              state={data.index.aliases.chunk}
+              testId="alias-chunk"
+            />
+            <AliasLine
+              label="搜索索引"
+              state={data.index.aliases.document}
+              testId="alias-document"
+            />
+            {data.index.aliases.chunk?.previousIndex ||
+            data.index.aliases.document?.previousIndex ? (
+              <Popconfirm
+                title="确认回滚到上一版本？"
+                description="回滚后新版本索引不再对外服务，请确认已定位问题。"
+                onConfirm={() => void rollbackAliases()}
+              >
+                <Button size="small" danger loading={rollingBack}>
+                  回滚别名
+                </Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        </div>
       </Card>
 
       <div className="kh-section-title">问答质量（近 7 天）</div>

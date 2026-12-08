@@ -8,9 +8,14 @@ import {
   type LibraryAccessScope,
 } from '../library/library-visibility';
 import { wrapEsQuery } from '../document/document-access';
+import {
+  IndexAliasManager,
+  type IndexAliasState,
+} from './index-alias.manager';
 
-/** RAG 分块向量索引名 */
-const CHUNK_INDEX = 'kh_chunk';
+/** RAG 分块向量索引别名；实际写入版本索引 kh_chunk_vN */
+const CHUNK_ALIAS = 'kh_chunk';
+const CHUNK_ALIAS_PREFIX = 'kh_chunk';
 
 /**
  * 向量索引存储
@@ -26,6 +31,7 @@ const CHUNK_INDEX = 'kh_chunk';
 export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(VectorIndexService.name);
   private es: Client | null = null;
+  private aliasManager: IndexAliasManager | null = null;
   private readonly esEnabled: boolean;
   private readonly embeddingDims: number;
 
@@ -51,7 +57,14 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(
         `VectorIndex ES 已连接：${node}, status=${health.status}`,
       );
-      await this.createIndexIfNotExists();
+      this.aliasManager = new IndexAliasManager(
+        this.es,
+        CHUNK_ALIAS,
+        CHUNK_ALIAS_PREFIX,
+        (index) => this.createVersionIndex(index),
+        this.logger,
+      );
+      await this.aliasManager.ensure();
       await this.ensureVisibilityMapping();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -68,6 +81,52 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     await this.es?.close();
+  }
+
+  /** 创建一个包含当前数据的新版本，供整库重建写入；失败保留旧别名。 */
+  async beginRebuild(): Promise<string> {
+    if (!this.es || !this.aliasManager) {
+      throw new Error('Elasticsearch 未就绪，无法重建索引');
+    }
+    const state = await this.aliasManager.status();
+    if (state.legacyConcrete) {
+      throw new Error('当前仍是旧 concrete 索引，请先运行 es:aliases:migrate');
+    }
+    const index = await this.aliasManager.beginVersion();
+    try {
+      await this.aliasManager.copyCurrent(index);
+      return index;
+    } catch (error) {
+      await this.aliasManager.abortVersion(index);
+      throw error;
+    }
+  }
+
+  async commitRebuild(index: string): Promise<string | null> {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.switchTo(index);
+  }
+
+  async abortRebuild(index: string): Promise<void> {
+    await this.aliasManager?.abortVersion(index);
+  }
+
+  async switchAliasTo(index: string): Promise<string | null> {
+    return this.commitRebuild(index);
+  }
+
+  async rollbackAlias() {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.rollback();
+  }
+
+  async aliasStatus(): Promise<IndexAliasState | null> {
+    return this.aliasManager?.status() ?? null;
+  }
+
+  async migrateLegacyAlias(): Promise<IndexAliasState> {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.migrateLegacy();
   }
 
   /** 已发布文档只改库/公开/团队时，批量改 chunk 可见性，不必重算向量 */
@@ -88,7 +147,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
     }
     try {
       const result = await this.es.updateByQuery({
-        index: CHUNK_INDEX,
+        index: CHUNK_ALIAS,
         refresh: true,
         query: { term: { document_id: documentId } },
         script: {
@@ -114,7 +173,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** 删除某文档全部向量块（发布重建 / 下架时调用）。 */
-  async deleteByDocId(documentId: string) {
+  async deleteByDocId(documentId: string, targetIndex = CHUNK_ALIAS) {
     if (!this.es) {
       this.logger.warn(
         `跳过删除向量块（ES 不可用）：documentId=${documentId}`,
@@ -124,7 +183,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
 
     try {
       await this.es.deleteByQuery({
-        index: CHUNK_INDEX,
+        index: targetIndex,
         query: {
           term: { document_id: documentId },
         },
@@ -144,7 +203,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** bulk 写入 / 覆盖 chunk（_id = chunkId）。 */
-  async indexChunks(chunks: DocumentChunk[]) {
+  async indexChunks(chunks: DocumentChunk[], targetIndex = CHUNK_ALIAS) {
     if (!chunks.length) return;
 
     if (!this.es) {
@@ -154,10 +213,8 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    await this.createIndexIfNotExists();
-
     const operations = chunks.flatMap((chunk) => [
-      { index: { _index: CHUNK_INDEX, _id: chunk.chunkId } },
+      { index: { _index: targetIndex, _id: chunk.chunkId } },
       this.buildDocMap(chunk),
     ]);
 
@@ -177,7 +234,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       throw new Error(`ES 批量索引部分失败：${failed.length} 条`);
     }
 
-    this.logger.log(`ES 批量索引成功：${chunks.length} chunks → ${CHUNK_INDEX}`);
+    this.logger.log(`ES 批量索引成功：${chunks.length} chunks → ${targetIndex}`);
   }
 
   /**
@@ -205,7 +262,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       : null;
     try {
       const response = await this.es.search({
-        index: CHUNK_INDEX,
+        index: CHUNK_ALIAS,
         size: k,
         query: wrapEsQuery(
           {
@@ -264,7 +321,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       };
       if (vis) knn.filter = vis as estypes.QueryDslQueryContainer;
       const response = await this.es.search({
-        index: CHUNK_INDEX,
+        index: CHUNK_ALIAS,
         size: k,
         knn,
         _source: [
@@ -315,7 +372,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   async getChunkStatsByLibrary(): Promise<Map<string, number> | null> {
     if (!this.es) return null;
     const response = await this.es.search({
-      index: CHUNK_INDEX,
+      index: CHUNK_ALIAS,
       size: 0,
       aggs: {
         by_library: { terms: { field: 'library_id', size: 1000 } },
@@ -343,9 +400,9 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   } | null> {
     if (!this.es) return null;
     const [count, documents] = await Promise.all([
-      this.es.count({ index: CHUNK_INDEX }),
+      this.es.count({ index: CHUNK_ALIAS }),
       this.es.search({
-        index: CHUNK_INDEX,
+        index: CHUNK_ALIAS,
         size: 0,
         aggs: {
           documents: { terms: { field: 'document_id', size: 10000 } },
@@ -430,77 +487,63 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * 创建 kh_chunk 索引（dense_vector + IK）。
+   * 创建版本索引（dense_vector + IK）。
    * document_id 用 keyword：雪花 ID 以字符串传递，避免 JS long 精度问题。
    */
-  private async createIndexIfNotExists() {
+  private async createVersionIndex(index: string) {
     if (!this.es) return;
-
-    const exists = await this.es.indices.exists({ index: CHUNK_INDEX });
-    if (exists) return;
-
-    try {
-      await this.es.indices.create({
-        index: CHUNK_INDEX,
-        settings: {
-          number_of_shards: 1,
-          number_of_replicas: 0,
-          refresh_interval: '5s',
-        },
-        mappings: {
-          properties: {
-            chunk_id: { type: 'keyword' },
-            document_id: { type: 'keyword' },
-            library_id: { type: 'keyword' },
-            document_title: {
-              type: 'text',
-              analyzer: 'ik_max_word',
-              search_analyzer: 'ik_smart',
-              fields: { keyword: { type: 'keyword' } },
-            },
-            content: {
-              type: 'text',
-              analyzer: 'ik_max_word',
-              search_analyzer: 'ik_smart',
-            },
-            heading: { type: 'keyword' },
-            chunk_index: { type: 'integer' },
-            total_chunks: { type: 'integer' },
-            category_id: { type: 'keyword' },
-            author_id: { type: 'keyword' },
-            team_id: { type: 'keyword' },
-            is_public: { type: 'boolean' },
-            doc_status: { type: 'integer' },
-            publish_time: { type: 'date' },
-            indexed_at: { type: 'date' },
-            embedding: {
-              type: 'dense_vector',
-              dims: this.embeddingDims,
-              index: true,
-              similarity: 'cosine',
-            },
+    await this.es.indices.create({
+      index,
+      settings: {
+        number_of_shards: 1,
+        number_of_replicas: 0,
+        refresh_interval: '5s',
+      },
+      mappings: {
+        properties: {
+          chunk_id: { type: 'keyword' },
+          document_id: { type: 'keyword' },
+          library_id: { type: 'keyword' },
+          document_title: {
+            type: 'text',
+            analyzer: 'ik_max_word',
+            search_analyzer: 'ik_smart',
+            fields: { keyword: { type: 'keyword' } },
+          },
+          content: {
+            type: 'text',
+            analyzer: 'ik_max_word',
+            search_analyzer: 'ik_smart',
+          },
+          heading: { type: 'keyword' },
+          chunk_index: { type: 'integer' },
+          total_chunks: { type: 'integer' },
+          category_id: { type: 'keyword' },
+          author_id: { type: 'keyword' },
+          team_id: { type: 'keyword' },
+          is_public: { type: 'boolean' },
+          doc_status: { type: 'integer' },
+          publish_time: { type: 'date' },
+          indexed_at: { type: 'date' },
+          embedding: {
+            type: 'dense_vector',
+            dims: this.embeddingDims,
+            index: true,
+            similarity: 'cosine',
           },
         },
-      });
-      this.logger.log(
-        `ES 索引创建成功：index=${CHUNK_INDEX}, dims=${this.embeddingDims}`,
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes('resource_already_exists')) {
-        return;
-      }
-      this.logger.error(`ES 索引创建失败：${message}`);
-      throw error;
-    }
+      },
+    });
+    this.logger.log(`ES 版本索引创建成功：index=${index}`);
   }
 
   /** 已有索引补可见性字段（旧 mapping 没有 is_public） */
   private async ensureVisibilityMapping() {
     if (!this.es) return;
     try {
+      const state = await this.aliasManager?.status();
       await this.es.indices.putMapping({
-        index: CHUNK_INDEX,
+        index: state?.currentIndex ?? CHUNK_ALIAS,
         properties: {
           library_id: { type: 'keyword' },
           is_public: { type: 'boolean' },

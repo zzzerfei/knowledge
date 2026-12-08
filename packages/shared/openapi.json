@@ -1400,6 +1400,20 @@
         ]
       }
     },
+    "/admin/observability/aliases/rollback": {
+      "post": {
+        "operationId": "ObservabilityController_rollbackAliases",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Observability"
+        ]
+      }
+    },
     "/auth/register": {
       "post": {
         "operationId": "AuthController_register",

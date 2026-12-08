@@ -239,7 +239,8 @@ export async function waitForSearch(
   keyword: string,
   title: string,
 ): Promise<void> {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  // 别名重建要串行复制全量索引，给足 90 秒
+  for (let attempt = 0; attempt < 90; attempt += 1) {
     const result = await call(ctx, 'POST', '/search', admin, { keyword });
     if (result.items?.some((item: { title: string }) => item.title === title)) {
       return;

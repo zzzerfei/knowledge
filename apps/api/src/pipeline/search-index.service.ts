@@ -5,9 +5,14 @@ import {
   libraryVisibilityFilter,
   type LibraryAccessScope,
 } from '../library/library-visibility';
+import {
+  IndexAliasManager,
+  type IndexAliasState,
+} from './index-alias.manager';
 
-/** ES 文档级全文检索索引名 */
-const ES_INDEX = 'kh_document';
+/** ES 文档级全文检索别名；实际写入版本索引 kh_document_vN */
+const ES_ALIAS = 'kh_document';
+const ES_ALIAS_PREFIX = 'kh_document';
 
 /**
  * 文档级全文搜索索引
@@ -22,6 +27,7 @@ const ES_INDEX = 'kh_document';
 export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SearchIndexService.name);
   private es: Client | null = null;
+  private aliasManager: IndexAliasManager | null = null;
   private readonly esEnabled: boolean;
 
   constructor(private readonly config: ConfigService) {
@@ -43,7 +49,14 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     try {
       const health = await this.es.cluster.health();
       this.logger.log(`SearchIndex ES 已连接：${node}, status=${health.status}`);
-      await this.ensureEsIndex();
+      this.aliasManager = new IndexAliasManager(
+        this.es,
+        ES_ALIAS,
+        ES_ALIAS_PREFIX,
+        (index) => this.createVersionIndex(index),
+        this.logger,
+      );
+      await this.aliasManager.ensure();
       await this.ensureVisibilityMapping();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -56,10 +69,59 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     await this.es?.close();
   }
 
+  /** 创建包含当前数据的新版本，供整库重建写入。 */
+  async beginRebuild(): Promise<string> {
+    if (!this.es || !this.aliasManager) {
+      throw new Error('Elasticsearch 未就绪，无法重建索引');
+    }
+    const state = await this.aliasManager.status();
+    if (state.legacyConcrete) {
+      throw new Error('当前仍是旧 concrete 索引，请先运行 es:aliases:migrate');
+    }
+    const index = await this.aliasManager.beginVersion();
+    try {
+      await this.aliasManager.copyCurrent(index);
+      return index;
+    } catch (error) {
+      await this.aliasManager.abortVersion(index);
+      throw error;
+    }
+  }
+
+  async commitRebuild(index: string): Promise<string | null> {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.switchTo(index);
+  }
+
+  async abortRebuild(index: string): Promise<void> {
+    await this.aliasManager?.abortVersion(index);
+  }
+
+  async switchAliasTo(index: string): Promise<string | null> {
+    return this.commitRebuild(index);
+  }
+
+  async rollbackAlias() {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.rollback();
+  }
+
+  async aliasStatus(): Promise<IndexAliasState | null> {
+    return this.aliasManager?.status() ?? null;
+  }
+
+  async migrateLegacyAlias(): Promise<IndexAliasState> {
+    if (!this.aliasManager) throw new Error('Elasticsearch 未就绪');
+    return this.aliasManager.migrateLegacy();
+  }
+
   /**
    * Upsert 一篇文档的搜索记录（含 Mongo 全文）。
    */
-  async indexDocument(doc: Record<string, unknown>) {
+  async indexDocument(
+    doc: Record<string, unknown>,
+    targetIndex = ES_ALIAS,
+  ) {
     if (!this.es) {
       this.logger.warn(
         `跳过搜索索引写入（ES 不可用）：documentId=${String(doc.id)}`,
@@ -69,7 +131,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
 
     const id = String(doc.id);
     await this.es.index({
-      index: ES_INDEX,
+      index: targetIndex,
       id,
       document: {
         ...doc,
@@ -99,7 +161,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     }
     try {
       await this.es.update({
-        index: ES_INDEX,
+        index: ES_ALIAS,
         id: documentId,
         doc: {
           libraryId: vis.libraryId,
@@ -119,7 +181,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** 下架 / 删除时从 ES 移除 */
-  async deleteDocument(documentId: string) {
+  async deleteDocument(documentId: string, targetIndex = ES_ALIAS) {
     if (!this.es) {
       this.logger.warn(
         `跳过搜索索引删除（ES 不可用）：documentId=${documentId}`,
@@ -129,7 +191,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
 
     try {
       await this.es.delete({
-        index: ES_INDEX,
+        index: targetIndex,
         id: documentId,
         refresh: true,
       });
@@ -150,7 +212,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
   /** 文档级索引条数；ES 不可用时返回 null。 */
   async getDocumentCount(): Promise<number | null> {
     if (!this.es) return null;
-    const result = await this.es.count({ index: ES_INDEX });
+    const result = await this.es.count({ index: ES_ALIAS });
     return result.count;
   }
 
@@ -218,7 +280,7 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
 
     try {
       const response = await this.es.search({
-        index: ES_INDEX,
+        index: ES_ALIAS,
         from,
         size: pageSize,
         query,
@@ -279,14 +341,11 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     search_analyzer: 'ik_smart',
   };
 
-  /** 索引不存在则创建（title / summary / content 用 IK） */
-  private async ensureEsIndex() {
+  /** 创建版本索引（title / summary / content 用 IK） */
+  private async createVersionIndex(index: string) {
     if (!this.es) return;
-    const exists = await this.es.indices.exists({ index: ES_INDEX });
-    if (exists) return;
-
     await this.es.indices.create({
-      index: ES_INDEX,
+      index,
       mappings: {
         properties: {
           id: { type: 'keyword' },
@@ -304,15 +363,16 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
         },
       },
     });
-    this.logger.log(`已创建 ES 索引：${ES_INDEX}`);
+    this.logger.log(`已创建 ES 版本索引：${index}`);
   }
 
   /** 已有索引补可见性字段（旧 mapping 没有 isPublic） */
   private async ensureVisibilityMapping() {
     if (!this.es) return;
     try {
+      const state = await this.aliasManager?.status();
       await this.es.indices.putMapping({
-        index: ES_INDEX,
+        index: state?.currentIndex ?? ES_ALIAS,
         properties: {
           libraryId: { type: 'keyword' },
           isPublic: { type: 'boolean' },

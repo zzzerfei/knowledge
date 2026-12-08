@@ -346,16 +346,55 @@ export class LibraryService implements LibraryAccessPort {
 
   private async runReindex(libraryId: string, docIds: string[]) {
     let failed = 0;
+    let build: Awaited<ReturnType<PipelineOrchestrator["beginIndexRebuild"]>>;
+    try {
+      build = await this.pipeline.beginIndexRebuild();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`整库重建无法创建新索引版本：${message}`);
+      await this.em.update(
+        LibraryEntity,
+        { id: libraryId },
+        { rebuildStatus: "failed", lastRebuiltAt: new Date() },
+      );
+      return;
+    }
+
     for (const docId of docIds) {
       try {
-        await this.pipeline.handleRagReindex("BY_DOC_IDS", [docId]);
+        const rag = await this.pipeline.handleRagReindex(
+          "BY_DOC_IDS",
+          [docId],
+          build.ragIndex,
+        );
+        if (rag.failed) {
+          throw new Error(`RAG 索引失败 ${rag.failed}/${rag.total} 篇`);
+        }
         // 文档级搜索索引也要补 libraryId，否则按库筛选会漏老文档
-        await this.pipeline.handleSearchIndex("INDEX", docId);
+        await this.pipeline.handleSearchIndex(
+          "INDEX",
+          docId,
+          build.searchIndex,
+        );
       } catch (error) {
         failed += 1;
         const message = error instanceof Error ? error.message : String(error);
         this.logger.error(`整库重建失败：documentId=${docId}, ${message}`);
       }
+    }
+
+    if (!failed) {
+      try {
+        await build.commit();
+      } catch (error) {
+        failed += 1;
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.error(`整库重建切换别名失败：${message}`);
+        await build.abort();
+      }
+    } else {
+      // 任何文档失败都不切别名，旧索引继续服务
+      await build.abort();
     }
 
     await this.em.update(

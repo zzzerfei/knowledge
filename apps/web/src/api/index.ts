@@ -271,6 +271,11 @@ export const observabilityApi = {
       '/admin/observability/reindex',
       { documentIds, stage },
     ),
+  rollbackAliases: (target: 'chunk' | 'document' | 'both' = 'both') =>
+    post<Record<string, { ok: boolean; error?: string }>>(
+      '/admin/observability/aliases/rollback',
+      { target },
+    ),
 }
 
 export const userApi = {

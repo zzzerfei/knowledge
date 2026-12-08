@@ -31,6 +31,8 @@ import { PipelineDocument } from './types/pipeline.types';
 @Injectable()
 export class PipelineOrchestrator {
   private readonly logger = new Logger(PipelineOrchestrator.name);
+  /** 整库重建串行化：别名切换是全局操作，并发重建会互相覆盖 */
+  private rebuildQueue: Promise<void> = Promise.resolve();
 
   constructor(
     @InjectEntityManager()
@@ -49,30 +51,37 @@ export class PipelineOrchestrator {
    *
    * 重建流水线（单文档）：清旧块 → Chunking → Embedding → 写入 ES kh_chunk
    */
-  async handleRagReindex(type: string, documentIds?: string[]) {
+  async handleRagReindex(
+    type: string,
+    documentIds?: string[],
+    targetIndex?: string,
+  ): Promise<{ total: number; failed: number }> {
     if (type === 'DELETE_BY_DOC_IDS' && documentIds?.length) {
       for (const id of documentIds) {
-        await this.vectorIndexService.deleteByDocId(id);
+        await this.vectorIndexService.deleteByDocId(id, targetIndex);
       }
-      return;
+      return { total: documentIds.length, failed: 0 };
     }
 
     if (type !== 'BY_DOC_IDS' || !documentIds?.length) {
       this.logger.warn(`忽略未支持的 RAG 消息：type=${type}`);
-      return;
+      return { total: 0, failed: 0 };
     }
 
     const docs = await this.loadDocumentsByIds(documentIds);
     this.logger.log(`RAG 开始索引：type=${type}, total=${docs.length}`);
+    let failed = 0;
 
     for (const doc of docs) {
       try {
-        await this.reindexOne(doc);
+        await this.reindexOne(doc, targetIndex);
       } catch (error) {
+        failed += 1;
         const message = error instanceof Error ? error.message : String(error);
         this.logger.error(`RAG 索引失败：documentId=${doc.id}, ${message}`);
       }
     }
+    return { total: docs.length, failed };
   }
 
   /**
@@ -98,6 +107,83 @@ export class PipelineOrchestrator {
   }
 
   /**
+   * 整库重建使用：创建 rag/search 两个新版本（复制当前数据），
+   * 调用方写入后 commit 原子切别名；失败 abort 保留旧版本。
+   */
+  async beginIndexRebuild(): Promise<{
+    ragIndex: string;
+    searchIndex: string;
+    commit: () => Promise<void>;
+    abort: () => Promise<void>;
+  }> {
+    const release = await this.acquireRebuildLock();
+    try {
+      const ragIndex = await this.vectorIndexService.beginRebuild();
+      let searchIndex: string;
+      try {
+        searchIndex = await this.searchIndexService.beginRebuild();
+      } catch (error) {
+        await this.vectorIndexService.abortRebuild(ragIndex);
+        throw error;
+      }
+
+      return {
+        ragIndex,
+        searchIndex,
+        commit: async () => {
+          try {
+            const previousRag =
+              await this.vectorIndexService.commitRebuild(ragIndex);
+            try {
+              await this.searchIndexService.commitRebuild(searchIndex);
+            } catch (error) {
+              if (previousRag) {
+                await this.vectorIndexService
+                  .switchAliasTo(previousRag)
+                  .catch(() => undefined);
+              }
+              throw error;
+            }
+          } finally {
+            release();
+          }
+        },
+        abort: async () => {
+          try {
+            await Promise.allSettled([
+              this.vectorIndexService.abortRebuild(ragIndex),
+              this.searchIndexService.abortRebuild(searchIndex),
+            ]);
+          } finally {
+            release();
+          }
+        },
+      };
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
+  /** 简单互斥队列；单实例部署够用，多实例需换 Redis 分布式锁 */
+  private async acquireRebuildLock(): Promise<() => void> {
+    let resolveCurrent!: () => void;
+    const current = new Promise<void>((resolve) => {
+      resolveCurrent = resolve;
+    });
+    const previous = this.rebuildQueue;
+    this.rebuildQueue = previous.then(() => current);
+    await previous;
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      resolveCurrent();
+    };
+  }
+
+  /**
    * 删除某文档在三套索引里的全部数据（库删除 / 归档 / 重建前调用）。
    * 单个索引失败不阻塞其余清理，但会记录错误。
    */
@@ -120,9 +206,13 @@ export class PipelineOrchestrator {
    * INDEX：按 documentId 从 Postgres + Mongo 拉全文，写入 ES kh_document。
    * DELETE：按 documentId 删除。
    */
-  async handleSearchIndex(type: string, documentId: string) {
+  async handleSearchIndex(
+    type: string,
+    documentId: string,
+    targetIndex?: string,
+  ) {
     if (type === 'DELETE') {
-      await this.searchIndexService.deleteDocument(documentId);
+      await this.searchIndexService.deleteDocument(documentId, targetIndex);
       return;
     }
 
@@ -133,7 +223,10 @@ export class PipelineOrchestrator {
         this.logger.warn(`Search INDEX 文档不存在：documentId=${documentId}`);
         return;
       }
-      await this.searchIndexService.indexDocument(this.toSearchIndexDoc(doc));
+      await this.searchIndexService.indexDocument(
+        this.toSearchIndexDoc(doc),
+        targetIndex,
+      );
       return;
     }
 
@@ -170,14 +263,14 @@ export class PipelineOrchestrator {
   }
 
   /** 单篇：分块 → 批量嵌入 → 落库 */
-  private async reindexOne(doc: PipelineDocument) {
+  private async reindexOne(doc: PipelineDocument, targetIndex?: string) {
     if (!doc.content?.trim()) {
       this.logger.warn(`文档内容为空，跳过 RAG：documentId=${doc.id}`);
       return;
     }
 
     // 先清旧块，避免重复发布时脏数据残留
-    await this.vectorIndexService.deleteByDocId(doc.id);
+    await this.vectorIndexService.deleteByDocId(doc.id, targetIndex);
 
     const chunks = await this.chunkingService.chunk({
       content: doc.content,
@@ -201,7 +294,7 @@ export class PipelineOrchestrator {
       chunks[i].embedding = embeddings[i];
     }
 
-    await this.vectorIndexService.indexChunks(chunks);
+    await this.vectorIndexService.indexChunks(chunks, targetIndex);
     this.logger.log(
       `RAG 索引完成：documentId=${doc.id}, chunks=${chunks.length}`,
     );

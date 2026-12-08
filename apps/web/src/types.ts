@@ -420,6 +420,15 @@ export interface AiTrendItem {
   avgLatencyMs: number
 }
 
+export interface ObservabilityAliasState {
+  alias: string
+  currentIndex: string | null
+  previousIndex: string | null
+  versions: string[]
+  isAlias: boolean
+  legacyConcrete: boolean
+}
+
 export interface ObservabilityOverview {
   generatedAt: string
   verdicts: ObservabilityVerdict[]
@@ -442,6 +451,10 @@ export interface ObservabilityOverview {
       inSync: boolean
       missing: string[]
       orphan: string[]
+    }
+    aliases: {
+      chunk: ObservabilityAliasState | null
+      document: ObservabilityAliasState | null
     }
   }
   graph: {

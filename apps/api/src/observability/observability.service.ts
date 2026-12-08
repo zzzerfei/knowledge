@@ -123,6 +123,8 @@ export class ObservabilityService {
       queues,
       taskStats,
       aiStats,
+      chunkAlias,
+      documentAlias,
     ] = await Promise.all([
       this.loadDocuments(),
       this.vectorIndex.getChunkStats().catch(() => null),
@@ -131,6 +133,8 @@ export class ObservabilityService {
       this.rabbitmq.getQueueStats().catch(() => null),
       this.loadTaskStats(),
       this.loadAiStats(),
+      this.vectorIndex.aliasStatus().catch(() => null),
+      this.searchIndex.aliasStatus().catch(() => null),
     ]);
 
     const publishedIds = documents.publishedIds;
@@ -169,6 +173,10 @@ export class ObservabilityService {
         chunkDocuments: chunkStats ? indexedIds.size : null,
         searchDocuments: searchCount,
         consistency,
+        aliases: {
+          chunk: chunkAlias,
+          document: documentAlias,
+        },
       },
       graph: graphStats ?? {
         nodes: null,
@@ -180,6 +188,37 @@ export class ObservabilityService {
       tasks: taskStats,
       ai: aiStats,
     };
+  }
+
+  /**
+   * 别名回滚：把 chunk / document 别名切到上一版本。
+   * 只在确认新版本有问题时手动触发；两个索引分别回滚，互不阻塞。
+   */
+  async rollbackAliases(target: "chunk" | "document" | "both" = "both") {
+    const result: Record<string, { ok: boolean; value?: unknown; error?: string }> =
+      {};
+    if (target === "chunk" || target === "both") {
+      result.chunk = await this.runAliasAction(() =>
+        this.vectorIndex.rollbackAlias(),
+      );
+    }
+    if (target === "document" || target === "both") {
+      result.document = await this.runAliasAction(() =>
+        this.searchIndex.rollbackAlias(),
+      );
+    }
+    return result;
+  }
+
+  private async runAliasAction(action: () => Promise<unknown>) {
+    try {
+      return { ok: true, value: await action() };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 
   /** 失败任务清单（默认最近失败，用于页面上的重试入口） */

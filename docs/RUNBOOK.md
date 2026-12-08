@@ -1,19 +1,19 @@
 # 运行手册（RUNBOOK）
 
 > 面向本地开发与演示。设计背景见 [AI 友好设计](specs/2026-12-08-ai-friendly-design.md)。
-> Phase 1 已恢复绿色；标了 **Phase 2** 的命令（migration / alias / DLQ）还没接好。
+> 索引 alias / 重建 / 回滚已接好；TypeORM migration 和 MQ 重试 / DLQ 还没接。
 
 ## 1. 状态
 
 | 能力 | 当前 | 目标 |
 | --- | --- | --- |
 | 本地基础设施 | `docker compose up -d` 可用 | 保留 |
-| 健康检查 | `GET /health` 可用（存活探针） | Phase 2：依赖健康检查 |
-| 数据库迁移 | `init-scripts` 建表；`synchronize: false` | Phase 2：TypeORM migration |
-| 索引重建 | `scripts/reindex.ts` 可用 | Phase 2：alias + 版本索引 |
-| MQ 重试 / DLQ | 无；失败会丢任务 | Phase 2：幂等 + 3 次重试 + DLQ |
-| 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | Phase 2：重跑 baseline |
-| trace | Langfuse 可选 | Phase 2：`trace_id` 贯穿 |
+| 健康检查 | `GET /health` + `GET /ready`（PG / ES / Redis 关键依赖） | 保留 |
+| 数据库迁移 | `init-scripts` 建表；`synchronize: false` | TypeORM migration 待接 |
+| 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
+| MQ 重试 / DLQ | 无；失败会丢任务 | 幂等 + 3 次重试 + DLQ |
+| 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | 重跑 baseline |
+| trace | `trace_id` 贯穿聊天 / 反馈 / 观测 | 保留 |
 | MCP | 无 | Phase 4：可选只读薄端点 |
 
 ## 2. 本地启动
@@ -28,7 +28,7 @@
 ### 2.2 启动基础设施
 
 ```bash
-cd server
+cd apps/api
 cp .env.example .env
 docker compose up -d
 docker compose ps
@@ -116,37 +116,53 @@ pnpm --dir apps/api migration:show
 
 ## 5. 索引重建
 
-### 5.1 当前：直接重建
+### 5.1 当前：别名 + 版本索引
+
+- 读写只走别名 `kh_chunk` / `kh_document`，实际指向 `kh_chunk_vN` / `kh_document_vN`。
+- 管理员在 `/libraries` 点「重建索引」：后台创建新版本、复制当前数据、重写该库文档，
+  全部成功后原子切别名；任一文档失败则删除新版本，旧别名继续服务。
+- 重建是串行的（单实例内存锁）；状态在库卡片和 `/admin/observability` 可见。
+- 切换后只保留当前版本和上一版；回滚入口在 `/admin/observability`。
+
+### 5.2 旧 concrete 索引迁移（一次性）
+
+已有固定索引 `kh_chunk` / `kh_document` 的环境，先停 API 写入，再执行：
 
 ```bash
-cd server
-pnpm exec ts-node -O '{"module":"commonjs","moduleResolution":"node"}' \
+pnpm --dir apps/api es:aliases:migrate
+```
+
+它会：
+
+1. 复制旧数据到 `kh_chunk_v0` / `kh_chunk_v1`（`kh_document` 同理）。
+2. 删除旧 concrete 索引。
+3. 建别名指向 `_v1`，保留 `_v0` 供回滚。
+
+校验：
+
+```bash
+curl -s 'http://localhost:9200/_cat/aliases/kh_*?v'
+curl -s 'http://localhost:9200/kh_chunk/_count'
+curl -s 'http://localhost:9200/kh_document/_count'
+```
+
+### 5.3 回滚
+
+- 页面：`/admin/observability` → 别名区域「回滚别名」。
+- 接口：`POST /admin/observability/aliases/rollback`，body `{ "target": "both" }`
+  （可选 `chunk` / `document`）。
+- 回滚只切到比当前更旧的版本；重复回滚会继续往前退，确认后再操作。
+
+### 5.4 全量补索引（维护工具）
+
+`scripts/reindex.ts` 仍可用，但它原地写当前别名，不是原子重建：
+
+```bash
+pnpm --dir apps/api exec ts-node -O '{"module":"commonjs","moduleResolution":"node"}' \
   -r tsconfig-paths/register scripts/reindex.ts rag
 ```
 
-可选目标：`rag` / `search` / `kg` / `all`。
-
-注意：当前是固定索引 `kh_chunk`，重建会先删文档旧块再写；中途失败可能得到半新半旧索引。
-演示前先确认 `docker compose ps` 和 ES 健康。
-
-### 5.2 Phase 2：alias + 版本
-
-```bash
-# 设计目标，脚本 Phase 2 接入
-pnpm --dir apps/api reindex --target=rag --version=v2
-pnpm --dir apps/api reindex:switch --version=v2
-pnpm --dir apps/api reindex:rollback --version=v1
-```
-
-流程：
-
-1. 创建 `kh_chunk_vN`。
-2. 全量写入。
-3. 校验文档数 / chunk 数 / 抽样命中。
-4. 切 alias `kh_chunk` → `kh_chunk_vN`。
-5. 保留旧版本一个周期，再清理。
-
-失败不切 alias；旧索引继续服务。
+可选目标：`rag` / `search` / `kg` / `all`。演示前先确认 `docker compose ps` 和 ES 健康。
 
 ## 6. MQ 与 DLQ
 
@@ -154,9 +170,9 @@ pnpm --dir apps/api reindex:rollback --version=v1
 
 - RabbitMQ 管理台：`http://localhost:15672`（guest / guest）。
 - 发布后三路 exchange：`rag.reindex.exchange`、`search.index.exchange`、`kg.graph.exchange`。
-- 消费失败时 `nack` 不重回队列，任务会丢；用 `scripts/reindex.ts` 补偿。
+- 消费失败时 `nack` 不重回队列，任务会丢；用 `scripts/reindex.ts` 或库重建补偿。
 
-### 6.2 Phase 2 接入后
+### 6.2 待接入：重试 / DLQ
 
 - 每个业务队列配 `.dlq`。
 - 失败重试 3 次（指数退避），仍失败进 DLQ。
@@ -195,13 +211,13 @@ pnpm --dir apps/api eval:ci -- --update   # 确认口径后更新 baseline
 - 基础设施日志：
 
 ```bash
-cd server
+cd apps/api
 docker compose logs -f es
 docker compose logs -f rabbitmq
 docker compose logs -f neo4j
 ```
 
-- Phase 2 之后：每个请求带 `trace_id`；检索 / rerank / grader / 生成各一个 span。
+- 每个聊天请求带 `trace_id`；检索 / rerank / grader / 生成各一个 span。
 
 ## 9. 常见故障
 
@@ -213,7 +229,9 @@ docker compose logs -f neo4j
 | 启动报缺表 | `init-scripts` 未执行 / migration 未跑 | 重建本地库或跑 migration |
 | 端口冲突 | 3000 / 5173 / 5432 等被占用 | 改 `.env` 或 compose 端口 |
 | 前端请求 401 | token 过期 / 未登录 | 重新登录；检查 `JWT_SECRET` 是否改过 |
-| MQ 有消息但索引没更新 | consumer 失败且未重试 | 看 RabbitMQ 管理台；跑 `scripts/reindex.ts` 补偿 |
+| MQ 有消息但索引没更新 | consumer 失败且未重试 | 看 RabbitMQ 管理台；跑 `scripts/reindex.ts` 或库重建补偿 |
+| 库重建一直失败 | 旧 concrete 索引未迁移 / ES 不可用 | 停 API 跑 `es:aliases:migrate`；看 `es` 容器日志和 `/admin/observability` |
+| 重建后搜索少了刚发布的文档 | 重建窗口内的新写入不在新版本 | 重建完成后对该文档补索引 / 再重建一次 |
 
 ## 10. 回滚
 
@@ -233,8 +251,10 @@ git revert <sha>
 
 ### 10.3 索引
 
-- Phase 2 后：alias 切回旧版本。
-- 当前：用 `scripts/reindex.ts` 重建；失败时先停写入，再重建。
+- 重建切别名后发现问题：`/admin/observability` 点「回滚别名」，或
+  `POST /admin/observability/aliases/rollback`；旧版本保留一份。
+- 回滚后确认搜索 / 问答命中，再排查新版本原因；必要时重新重建。
+- 全量补索引用 `scripts/reindex.ts`；它会原地写当前别名，失败时先停写入再重跑。
 
 ## 11. 安全
 

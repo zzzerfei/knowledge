@@ -1,7 +1,8 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交；批次 5（shared / OpenAPI / CI）
-  已实施、待提交；BOT-1/2/7/10 已通过本机真实栈（4 tests）
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a 已提交；索引 alias / 重建 /
+  回滚已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；批次 6b–6e（MQ / migration /
+  评测 / 部署）待做
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -132,7 +133,7 @@ Playwright、CI。
 
 - **AC-18** 健康检查分层：`GET /health` 只做存活；`GET /ready` 检查关键依赖 PostgreSQL / ES / Redis，返回 `{ ok, checks }`，不返回 secret；Neo4j / RabbitMQ 故障标 `degraded`，不让整个服务 503；关键依赖故障时 503 并标明失败项。〔覆盖 US-15〕
   - **怎么验**：后台测试用 fake 端口覆盖正常 / 关键故障 / 可选依赖降级；人工走查本地 curl。
-- **AC-19** 索引使用别名：`kh_chunk` / `kh_document` 指向版本索引；重建写新版本，成功后原子切换别名，失败保留旧版本；回滚把别名切回旧版本；检索只读别名。迁移顺序：先建 `_v1`、迁 / 重建旧数据、切别名、保留旧索引，再启用 `library_id` 过滤。〔覆盖 US-9, US-16〕
+- **AC-19** 索引使用别名：`kh_chunk` / `kh_document` 指向版本索引；重建写新版本，成功后原子切换别名，失败保留旧版本；回滚把别名切回旧版本；检索只读别名。迁移顺序（本机存量已验证）：旧 concrete 数据复制到 `_v0`（回滚副本）和 `_v1`（当前），删除旧 concrete，别名指向 `_v1`；后续重建只保留当前与上一版。`library_id` 过滤已在阶段 A 落地。〔覆盖 US-9, US-16〕
   - **怎么验**：后台测试用 fake ES 覆盖创建 / 切换 / 失败 / 回滚；真实页面 BOT-9（阶段 B）管理员触发重建并搜索；人工走查 ES alias。
 - **AC-20** MQ 消费可靠：消息带 `messageId`；consumer 幂等；失败最多重试 3 次，仍失败进 DLQ；提供重放命令；发布失败可用重建脚本补偿。〔覆盖 US-17〕
   - **怎么验**：后台测试 consumer 幂等 / 重试 / DLQ（fake MQ）；人工走查 RUNBOOK 的重放步骤。
@@ -392,6 +393,18 @@ Playwright、CI。
 - **输入**：ES 索引、MQ consumer、SQL migration、eval baseline、docker-compose
 - **验收标准**：AC-11（B 部分）, AC-19, AC-20, AC-21, AC-22（B 部分）, AC-24
 - **交接物**：alias / reindex / rollback、DLQ 重放、migration 流程、新 baseline、反馈数据集、单机 compose、BOT-3/4/5/6/8/9
+- **进度（2026-12-08）**：6a（alias / 重建 / 回滚）已提交；6b MQ、6c TypeORM migration、
+  6d 数据 / 评测、6e 部署待做。
+
+**批次 6a（阶段 B）：ES 索引 alias / 重建 / 回滚**
+
+- **Goal**：索引生命周期可回滚，重建不再有半成品索引
+- **验收标准**：AC-19、AC-22（B 部分的 alias 维度）
+- **交接物**：`IndexAliasManager`、版本索引、`es:aliases:migrate`、系统状态页别名展示 /
+  回滚、BOT-9
+- **状态（2026-12-08）**：已实施并提交（`8f24725`）；本机旧 concrete 索引已迁移为
+  `kh_chunk_v1` / `kh_document_v1` 并保留 v0；重建串行化、全量成功才切别名；系统状态页
+  展示当前 / 上一版并可回滚；97 单测 / 38 e2e / BOT 5 条通过，`pnpm verify` 全链路通过。
 
 ## 不在范围内
 
@@ -451,8 +464,8 @@ Playwright、CI。
 7. **图谱**：本期只对管理员开放；如果内部团队需要普通用户用图谱，另开需求补库级过滤。
 8. **阶段 A 时间盒**：按 2–3 周设计；如果超时，优先保 AC-1/2/7/10（库权限 + 反馈 +
    主链路），把 AC-11/22/23 的完整度推到阶段 B，不要拖垮“能用”。
-9. **alias 迁移顺序**：现有固定索引切 alias 必须按 AC-19 的顺序做，先切别名再启用
-   `library_id` 过滤；baseline 在 ACL / 索引改完后重跑。
+9. **alias 迁移顺序**：旧 concrete 数据复制成 v0（回滚副本）/ v1（当前）后再删旧索引、
+   切别名；本机已按此迁移。后续重建只保留当前与上一版，baseline 在 ACL / 索引改完后重跑。
 10. **500 行脚本**：只检查新增 / 修改文件，存量 `ai-stream.service.ts`（1080 行）、
     `graph-build.service.ts`（1162 行）走 allowlist，避免一上来就红。
 11. **旧 spec 冲突**：阶段 A 开工前先做文档一致性；否则 project-guide / CLAUDE 仍会
@@ -461,7 +474,7 @@ Playwright、CI。
 ### 追溯自检
 
 - 22 条 US 均有至少一条 AC 覆盖；24 条 AC 均写了「怎么验」。
-- 阶段 A 跑 4 条 BOT（BOT-1/2/7/10），阶段 B 补 6 条（BOT-3/4/5/6/8/9）；
+- 阶段 A 跑 4 条 BOT（BOT-1/2/7/10），阶段 B 补 6 条（BOT-3/4/5/6/8/9），其中 BOT-9 已通过；
   跨端接线 / 权限 / 持久化 / 索引生效类 AC 都有 BOT 或阶段 B 明确承接。
 - 需要真实模型 / 基础设施的只有 AC-11（评测门禁），明确不进默认 CI；BOT 默认
   也不进 PR CI。

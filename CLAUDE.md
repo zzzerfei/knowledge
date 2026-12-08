@@ -1,8 +1,9 @@
 # 项目规则
 
 > `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
-> 当前阶段：内部团队知识库阶段 A 已完成；阶段 B 批次 4（monorepo）已提交；
-> 批次 5（shared / OpenAPI / CI）已提交；索引 alias 后置；MCP 延后；
+> 当前阶段：内部团队知识库阶段 A 已完成；阶段 B 批次 4（monorepo）/ 5（shared /
+> OpenAPI / CI）/ 6a（ES 索引 alias / 重建 / 回滚）已提交；MQ 可靠性 / TypeORM
+> migration 后置；MCP 延后；
 > 分支 `feature/ai-friendly-refactor`；
 > 当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准。
 
@@ -30,9 +31,9 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
 - 缺口：TypeORM migration 流程还没有；`ai-stream.service.ts` 等大文件难维护；MQ 无重试/DLQ。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交，批次 5 已提交：`tsc` 0 错误、
-  91 个单测 / 38 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1/2/7/10 已通过
-  本机真实栈（`pnpm test:e2e:bot`，4 tests）。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a 已提交：`tsc` 0 错误、
+  97 个单测 / 38 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1/2/7/9/10 已通过
+  本机真实栈（`pnpm test:e2e:bot`，5 tests）；ES 别名已迁移，库重建切别名可回滚。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
 - 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
@@ -51,11 +52,12 @@ cd apps/api && docker compose up -d
 
 # 后端
 pnpm dev:api                      # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test          # Jest，rootDir=src，当前 9 个 .spec.ts / 91 tests
+pnpm --dir apps/api test          # Jest，rootDir=src，当前 10 个 .spec.ts / 97 tests
 pnpm --dir apps/api test:e2e      # 当前 7 suites / 38 tests
 pnpm --dir apps/api eval:rag      # 端到端实验
 pnpm --dir apps/api eval:retrieval
 pnpm --dir apps/api eval:ci       # 需要真实 Postgres / ES / 模型 Key
+pnpm --dir apps/api es:aliases:migrate  # 旧 concrete ES 索引 → v0/v1 + alias；先停 API
 pnpm eval:cases:export            # 反馈用例导出
 
 # 前端
@@ -80,6 +82,7 @@ pnpm eval:ci
 
 - **不重写 UI、不换栈**：AI 友好是加接缝，不是把 React/AntD 换成模板前端。
 - **新表/新字段走 migration**：不要依赖 TypeORM `synchronize`。
+- **ES 读写只走别名** `kh_chunk` / `kh_document`；重建写新版本并原子切别名，不要写死索引名。
 - **services 不 import HTTP 类型**；controllers 不写 SQL；repository 不返回数据库行。
 - **外部模型 / MinerU 在测试里 fake**；真实调用只进 nightly eval，不进单测/CI。
 - **不提交** `.env`、API Key、模型 Key。

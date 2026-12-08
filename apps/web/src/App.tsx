@@ -137,9 +137,11 @@ export default function App() {
         <Route
           path="graph"
           element={
-            <Perm code="search">
+            isAdmin(user) ? (
               <GraphPage />
-            </Perm>
+            ) : (
+              <Navigate to="/dashboard" replace />
+            )
           }
         />
         <Route path="notifications" element={<NotificationsPage />} />

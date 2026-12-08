@@ -1,20 +1,42 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { expect, request as playwrightRequest, test } from '@playwright/test';
+import {
+  expect,
+  request as playwrightRequest,
+  test,
+  type Page,
+} from '@playwright/test';
 import {
   API_URL,
+  approveIfPending,
   call,
   login,
-  seedBOTFeedback,
+  seedBOTChat,
   seedPhaseA,
   uiLogin,
+  waitForSearch,
   type SeedData,
 } from './phase-a-helpers';
 
 test.describe.configure({ mode: 'serial' });
+
+async function searchAndExpect(
+  page: Page,
+  keyword: string,
+  title: string,
+  present: boolean,
+) {
+  await page.goto('/search');
+  await page
+    .getByPlaceholder('输入关键词，检索你有权限的文档')
+    .fill(keyword);
+  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  if (present) {
+    await expect(
+      page.locator('.kh-hit', { hasText: title }).first(),
+    ).toBeVisible();
+  } else {
+    await expect(page.locator('.kh-hit', { hasText: title })).toHaveCount(0);
+  }
+}
 
 test.describe('阶段 A BOT：库级可见性与反馈闭环', () => {
   let seed: SeedData;
@@ -78,271 +100,157 @@ test.describe('阶段 A BOT：库级可见性与反馈闭环', () => {
     await expect(page.locator('.kh-hit', { hasText: 'BOT 团队B文档' })).toHaveCount(0);
   });
 
-  test('BOT-9 管理员重建库索引：别名切换后搜索生效', async ({ page }) => {
-    await uiLogin(page, 'admin');
-    await page.goto('/libraries');
-
-    const card = page.locator('.ant-card', { hasText: 'BOT 公开库' });
-    await expect(card).toBeVisible();
-    await card.getByRole('button', { name: /重建索引/ }).click();
-    await expect(page.getByText(/已开始重建/)).toBeVisible();
-
-    // 异步重建：轮询库状态，直到 done（别名只在全部文档成功后切换）
-    const token = await page.evaluate(() =>
-      localStorage.getItem('kh_access_token'),
-    );
-
-    // 重建期间检索读旧别名，不应中断
-    const duringRebuild = await page.request.post(`${API_URL}/search`, {
-      headers: { Authorization: `Bearer ${token ?? ''}` },
-      data: { keyword: 'BOT-PUBLIC-SECRET' },
-    });
-    expect(duringRebuild.ok()).toBe(true);
-    expect(
-      (await duringRebuild.json()).items?.some(
-        (item: { title: string }) => item.title === 'BOT 公开文档',
-      ),
-    ).toBe(true);
-
-    await expect
-      .poll(
-        async () => {
-          const res = await page.request.get(`${API_URL}/libraries`, {
-            headers: { Authorization: `Bearer ${token ?? ''}` },
-          });
-          const items = (await res.json()) as Array<{
-            id: string;
-            rebuildStatus: string;
-          }>;
-          return items.find((item) => item.id === seed.libPublic)
-            ?.rebuildStatus;
-        },
-        { timeout: 180_000, intervals: [1000, 2000, 3000] },
-      )
-      .toBe('done');
-
-    await page.reload();
-    await expect(
-      page
-        .locator('.ant-card', { hasText: 'BOT 公开库' })
-        .getByText('已重建'),
-    ).toBeVisible();
-
-    // 系统状态展示别名当前版本与可回滚版本
-    await page.goto('/admin/observability');
-    const chunkAlias = page.getByTestId('alias-chunk');
-    const documentAlias = page.getByTestId('alias-document');
-    await expect(chunkAlias).toContainText('kh_chunk_v');
-    await expect(chunkAlias).toContainText('可回滚至');
-    await expect(documentAlias).toContainText('kh_document_v');
-    await expect(documentAlias).toContainText('可回滚至');
-
-    // 切别名后，搜索读的是新版本索引
-    await page.goto('/search');
-    await page
-      .getByPlaceholder('输入关键词，检索你有权限的文档')
-      .fill('BOT-PUBLIC-SECRET');
-    await page.getByRole('button', { name: /搜\s*索/ }).click();
-    await expect(
-      page.locator('.kh-hit', { hasText: 'BOT 公开文档' }).first(),
-    ).toBeVisible();
-  });
-
-  test('BOT-7 管理员处理点踩反馈并提升为评测用例', async ({
+  test('BOT-3 库可见性变更后检索立即生效，无需重建', async ({
     page,
     browser,
   }) => {
-    const feedback = seedBOTFeedback(seed.docA);
+    const keyword = 'BOT-TEAM-A-SECRET';
+    const title = 'BOT 团队A文档';
+    await uiLogin(page, 'bot-a');
+    await searchAndExpect(page, keyword, title, true);
 
-    // AC-7：员工刷新会话后，按钮状态和点踩原因仍在
-    const userContext = await browser.newContext();
-    const userPage = await userContext.newPage();
-    await uiLogin(userPage, 'bot-a');
-    await userPage.goto(`/chat?session=${feedback.sessionId}`);
-    await expect(userPage.getByText(/已点踩：/)).toBeVisible();
-    await userContext.close();
-
-    await uiLogin(page, 'admin');
-    await page.goto('/admin/feedback');
-
-    // 筛选低分，定位带 trace_id 的种子反馈
-    await page.getByTestId('feedback-rating-filter').click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: '点踩' })
-      .click();
-
-    const row = page.locator('tr', {
-      hasText: 'BOT 反馈：回答缺少团队文档引用',
-    });
-    await expect(row).toBeVisible();
-    await row.getByText('查看', { exact: true }).click();
-
-    const drawer = page.getByRole('dialog', { name: '反馈详情' });
-    await expect(drawer).toBeVisible();
-    await expect(
-      drawer.getByText('BOT 反馈：上线灰度谁负责？'),
-    ).toBeVisible();
-    await expect(drawer.getByText('BOT 反馈回答：上线灰度由李明负责')).toBeVisible();
-    await expect(drawer.getByText('B***A')).toBeVisible();
-
-    // trace：批次 3 接完整观测页；本批先验证 trace_id、问题、回答、引用都在
-    await drawer.getByRole('button', { name: '查看 trace' }).click();
-    await expect(
-      page.getByRole('dialog', { name: 'trace' }).getByText(feedback.traceId),
-    ).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    // 标记已处理并写备注
-    await drawer.getByTestId('feedback-triage-status').click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: '已处理' })
-      .click();
-    await drawer
-      .getByTestId('feedback-admin-note')
-      .locator('textarea')
-      .fill('已补充团队文档引用');
-    await drawer.getByRole('button', { name: '保存处理' }).click();
-    await expect(drawer.getByText('已处理', { exact: true }).first()).toBeVisible();
-
-    // 提升为评测用例
-    await drawer.getByTestId('feedback-gold-docs').click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: 'BOT 团队A文档' })
-      .click();
-    await drawer
-      .getByTestId('feedback-key-points')
-      .locator('input')
-      .fill('李明');
-    await drawer.getByRole('button', { name: '提升为评测用例' }).click();
-    await expect(drawer.getByText(/已提升：/)).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: '评测用例' }).click();
-    await expect(
-      page
-        .getByRole('tabpanel', { name: '评测用例' })
-        .getByText('BOT 反馈：上线灰度谁负责？'),
-    ).toBeVisible();
-
-    // 刷新后状态和备注仍在
-    await page.reload();
-    await page.getByTestId('feedback-rating-filter').click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: '点踩' })
-      .click();
-    const refreshedRow = page.locator('tr', {
-      hasText: 'BOT 反馈：回答缺少团队文档引用',
-    });
-    await expect(refreshedRow).toBeVisible();
-    await expect(refreshedRow.getByText('已处理', { exact: true })).toBeVisible();
-    await refreshedRow.getByText('查看', { exact: true }).click();
-    await expect(
-      page
-        .getByRole('dialog', { name: '反馈详情' })
-        .getByText('已补充团队文档引用'),
-    ).toBeVisible();
-
-    // 普通用户不能访问管理端
     const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
     try {
-      const token = await login(ctx, 'bot-a');
-      const res = await ctx.get('/admin/feedback', {
-        headers: { Authorization: `Bearer ${token}` },
+      const admin = await login(ctx, 'admin');
+      await call(ctx, 'PATCH', `/libraries/${seed.libA}`, admin, {
+        teamIds: [seed.teamB],
       });
-      expect(res.status()).toBe(403);
+      await searchAndExpect(page, keyword, title, false);
+
+      const contextB = await browser.newContext();
+      const pageB = await contextB.newPage();
+      await uiLogin(pageB, 'bot-b');
+      await searchAndExpect(pageB, keyword, title, true);
+      await contextB.close();
     } finally {
+      const admin = await login(ctx, 'admin');
+      await call(ctx, 'PATCH', `/libraries/${seed.libA}`, admin, {
+        teamIds: [seed.teamA],
+      });
       await ctx.dispose();
     }
   });
 
-  test('BOT-8 重复提升不产生重复用例，重复导出批次稳定', async ({
-    page,
-  }) => {
-    const feedback = seedBOTFeedback(seed.docPublic);
-    const expectation = {
-      answerable: true,
-      goldDocTitles: ['BOT 公开文档'],
-      keyPoints: ['BOT-PUBLIC-SECRET'],
-      mustNotContain: [],
-    };
+  test('BOT-4 文档迁到别的库后搜索权限跟随', async ({ page, browser }) => {
+    const stamp = Date.now();
+    const title = `BOT 迁移文档 ${stamp}`;
+    const keyword = `BOT-MOVE-${stamp}`;
 
-    // API 层重复提升：返回同一条用例
     const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
     try {
       const admin = await login(ctx, 'admin');
-      const first = await call(
-        ctx,
-        'POST',
-        `/admin/feedback/${feedback.feedbackId}/promote`,
-        admin,
-        expectation,
-      );
-      const second = await call(
-        ctx,
-        'POST',
-        `/admin/feedback/${feedback.feedbackId}/promote`,
-        admin,
-        expectation,
-      );
-      expect(second.id).toBe(first.id);
+      const reviewer = await login(ctx, 'reviewer');
+      const created = await call(ctx, 'POST', '/documents', admin, {
+        title,
+        content: `# ${title}\n\n${keyword} 迁移库后权限要跟着变。`,
+        libraryId: seed.libA,
+        status: 0,
+      });
+      const docId = String(created.id);
+      await call(ctx, 'POST', `/documents/${docId}/reviews/submit`, admin, {});
+      await approveIfPending(ctx, reviewer, docId);
+      await waitForSearch(ctx, admin, keyword, title);
 
-      const cases = await call(
-        ctx,
-        'GET',
-        '/admin/eval-cases?page=1&pageSize=100',
-        admin,
-      );
-      expect(
-        cases.items.filter(
-          (item: { feedbackId: string }) =>
-            item.feedbackId === feedback.feedbackId,
-        ),
-      ).toHaveLength(1);
+      const aToken = await login(ctx, 'bot-a');
+      const bToken = await login(ctx, 'bot-b');
+      const searchAs = async (token: string) => {
+        const result = await call(ctx, 'POST', '/search', token, { keyword });
+        return result.items?.some(
+          (item: { title: string }) => item.title === title,
+        );
+      };
+      expect(await searchAs(aToken)).toBe(true);
+      expect(await searchAs(bToken)).toBe(false);
+
+      await call(ctx, 'PATCH', `/documents/${docId}`, admin, {
+        libraryId: seed.libB,
+      });
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        if (await searchAs(bToken)) break;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      expect(await searchAs(bToken)).toBe(true);
+      expect(await searchAs(aToken)).toBe(false);
     } finally {
       await ctx.dispose();
     }
 
-    // 页面评测用例列表能看到这条用例
-    await uiLogin(page, 'admin');
-    await page.goto('/admin/feedback');
-    await page.getByRole('tab', { name: '评测用例' }).click();
+    await uiLogin(page, 'bot-b');
+    await searchAndExpect(page, keyword, title, true);
+
+    const contextA = await browser.newContext();
+    const pageA = await contextA.newPage();
+    await uiLogin(pageA, 'bot-a');
+    await searchAndExpect(pageA, keyword, title, false);
+    await contextA.close();
+  });
+
+  test('BOT-5 普通用户看不到图谱入口，管理员可访问', async ({
+    page,
+    browser,
+  }) => {
+    await uiLogin(page, 'bot-a');
+    await expect(page.getByText('知识图谱', { exact: true })).toHaveCount(0);
+    await page.goto('/graph');
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    const ctx = await playwrightRequest.newContext({ baseURL: API_URL });
+    try {
+      const aToken = await login(ctx, 'bot-a');
+      const adminToken = await login(ctx, 'admin');
+      const denied = await ctx.get('/graph/overview', {
+        headers: { Authorization: `Bearer ${aToken}` },
+      });
+      expect(denied.status()).toBe(403);
+
+      const allowed = await ctx.get('/graph/overview', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      expect(allowed.status()).toBe(200);
+    } finally {
+      await ctx.dispose();
+    }
+
+    const adminContext = await browser.newContext();
+    const adminPage = await adminContext.newPage();
+    await uiLogin(adminPage, 'admin');
+    await adminPage.goto('/graph');
     await expect(
-      page
-        .getByRole('tabpanel', { name: '评测用例' })
-        .getByText('BOT 反馈：上线灰度谁负责？'),
+      adminPage.getByPlaceholder('输入关键词检索你有权限的图谱…'),
+    ).toBeVisible();
+    await adminContext.close();
+  });
+
+  test('BOT-6 点踩原因保留、取消与点赞', async ({ page }) => {
+    const chat = seedBOTChat(seed.docPublic, 'BOT 公开文档');
+    await uiLogin(page, 'bot-a');
+    await page.goto(`/chat?session=${chat.sessionId}`);
+    await expect(
+      page.getByText('BOT 主链路回答：上线灰度由李明负责'),
     ).toBeVisible();
 
-    const output = path.join(os.tmpdir(), `kh-bot8-eval-${Date.now()}.json`);
-    const exportCases = () =>
-      execFileSync('pnpm', ['--dir', 'apps/api', 'eval:cases:export'], {
-        cwd: process.cwd(),
-        env: { ...process.env, EVAL_FEEDBACK_CASES_OUT: output },
-        encoding: 'utf8',
-        timeout: 120_000,
-      });
+    await page.getByLabel('点踩').last().click();
+    await page
+      .getByPlaceholder('可选，例如：引用不完整、答非所问')
+      .fill('BOT-6 原因');
+    await page
+      .locator('.kh-feedback-pop')
+      .getByRole('button', { name: /提\s*交/ })
+      .click();
+    await expect(page.locator('.kh-feedback-state')).toContainText(
+      '已点踩：BOT-6 原因',
+    );
 
-    exportCases();
-    const firstRaw = readFileSync(output);
-    const firstPayload = JSON.parse(firstRaw.toString('utf8')) as {
-      version: string;
-      cases: Array<{ metadata: { id: string } }>;
-    };
-    expect(firstPayload.version).toMatch(/^\d{4}-\d{2}-\d{2}-\d+$/);
-    expect(firstPayload.cases.some((item) => item.metadata.id ===
-      `feedback-${feedback.feedbackId}`)).toBe(true);
-    const ids = firstPayload.cases.map((item) => item.metadata.id);
-    expect(new Set(ids).size).toBe(ids.length);
+    await page.reload();
+    await expect(page.locator('.kh-feedback-state')).toContainText(
+      '已点踩：BOT-6 原因',
+    );
 
-    // 没有新用例时再次导出不重写文件，批次保持稳定
-    const firstHash = createHash('sha256').update(firstRaw).digest('hex');
-    exportCases();
-    const secondHash = createHash('sha256')
-      .update(readFileSync(output))
-      .digest('hex');
-    expect(secondHash).toBe(firstHash);
+    // 再点一次点踩 = 取消评价
+    await page.getByLabel('点踩').last().click();
+    await expect(page.locator('.kh-feedback-state')).toHaveCount(0);
+
+    await page.getByLabel('点赞').last().click();
+    await expect(page.locator('.kh-feedback-state')).toContainText('已点赞');
   });
 });

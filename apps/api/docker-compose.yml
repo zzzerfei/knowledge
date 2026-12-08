@@ -14,10 +14,10 @@ services:
         - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/postgres:/var/lib/postgresql/data
         - ./init-scripts/postgresql:/docker-entrypoint-initdb.d
       healthcheck:
-        test: ["CMD-SHELL", "pg_isready -U user -d hello_pg"]
+        test: ["CMD-SHELL", "pg_isready -U user -d knowledge_hub"]
         interval: 5s
         timeout: 5s
-        retries: 5
+        retries: 10
 
   # PostgreSQL GUI (pgAdmin)
   pgadmin:
@@ -203,6 +203,62 @@ services:
       - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/neo4j/data:/data
       - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/neo4j/logs:/logs
     restart: unless-stopped
+
+  # 应用：API + Web；默认不启动，显式 --profile app 才起
+  api:
+    profiles: ["app"]
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    container_name: knowledge_hub_api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MONGO_URI: mongodb://mongo_user:mongo_pass123@mongodb:27017/knowledge_hub?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_URL: amqp://kh:khpass123@rabbitmq:5672
+      ELASTICSEARCH_NODE: http://es:9200
+      RUSTFS_ENDPOINT: http://rustfs:9000
+      NEO4J_URI: bolt://neo4j:7687
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+      - mongodb
+      - redis
+      - rabbitmq
+      - es
+      - rustfs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    container_name: knowledge_hub_web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 networks:
   default:

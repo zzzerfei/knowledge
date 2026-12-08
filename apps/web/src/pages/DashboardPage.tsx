@@ -10,7 +10,7 @@ import { Card, Col, Row, Statistic, Table, Tag } from 'antd'
 import { documentApi, userApi } from '../api'
 import type { DocumentItem, UserStats } from '../types'
 import { useAuth } from '../auth'
-import { DOC_STATUS, can, formatTime, visibilityMeta } from '../utils'
+import { DOC_STATUS, can, formatTime, isAdmin, visibilityMeta } from '../utils'
 import { FileTypeIcon } from '../components/FileTypeIcon'
 
 export default function DashboardPage() {
@@ -73,11 +73,13 @@ export default function DashboardPage() {
                 <MessageOutlined style={{ color: '#1677ff', fontSize: 20 }} /> AI 问答
               </Card>
             </Col>
-            <Col span={6}>
-              <Card hoverable onClick={() => navigate('/graph')}>
-                <ClusterOutlined style={{ color: '#1677ff', fontSize: 20 }} /> 知识图谱
-              </Card>
-            </Col>
+            {isAdmin(user) ? (
+              <Col span={6}>
+                <Card hoverable onClick={() => navigate('/graph')}>
+                  <ClusterOutlined style={{ color: '#1677ff', fontSize: 20 }} /> 知识图谱
+                </Card>
+              </Col>
+            ) : null}
           </>
         ) : null}
       </Row>

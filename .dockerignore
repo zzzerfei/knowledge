@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/.vite
+apps/api/volumes
+apps/api/.env
+**/.env
+coverage
+test-results
+playwright-report
+/tmp

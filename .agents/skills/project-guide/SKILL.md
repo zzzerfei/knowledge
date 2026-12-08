@@ -8,26 +8,27 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
 > 这是给 AI 和人的入口。仓库根目录的 `CLAUDE.md` / `AGENTS.md` 规定：
 > 任何与代码相关的任务，开工前先读这里。
 > 深层架构在 [docs/project-walkthrough.md](../../../docs/project-walkthrough.md)；
-> 设计与评测在 [docs/specs/2026-12-08-ai-friendly-design.md](../../../docs/specs/2026-12-08-ai-friendly-design.md)、
-> [docs/EVAL.md](../../../docs/EVAL.md)、[docs/RUNBOOK.md](../../../docs/RUNBOOK.md)。
+> **当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](../../../docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准**；
+> 作品集版设计 [2026-12-08](../../../docs/specs/2026-12-08-ai-friendly-design.md) 保留作历史；
+> 评测与运行手册在 [docs/EVAL.md](../../../docs/EVAL.md)、[docs/RUNBOOK.md](../../../docs/RUNBOOK.md)。
 
 ## 是什么
 
 面向团队内部的知识库：文档上传 → 解析 → 审核发布 → 分块 / 向量化 / ES 索引 / 图谱 →
-混合检索 + 精排 → Agentic RAG 引用问答 → 评测与可观测。
+混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
 当前不是重写，而是**在旧代码上补 AI 友好接缝**：测试、契约、迁移、索引生命周期、评测门禁。
-作品集主线只有一条：**上传 → 发布 → 检索 → 问答 → 引用 → 评测 → trace**。
+内部知识库主链路只有一条：**上传 → 发布 → 检索 → 问答 → 引用 → 反馈 → 评测 → trace**。
 
 ## 当前阶段（重要）
 
 - 分支：`feature/ai-friendly-refactor`。
-- Phase 0 设计已确认；Phase 1 已恢复绿色。
-- 工作区状态：`tsc` 0 错误；44 个测试通过；client `tsc -b` / Vite 构建通过；
-  `eval:retrieval` / `eval:ci` 脚本已接入。
-- 已有 2 个真实 spec；没有 API 契约 / E2E / OpenAPI。
-- 新模块（library / category / share / social / notification / version / observability /
-  telemetry）已入库，但部分还没注册到 `AppModule` 或没有对应表；改之前先确认依赖接完。
+- **阶段 A 批次 1 已提交**：库级可见性 + 多团队关联 + 库级检索过滤 + API 契约测试。
+- 验证：`tsc` 0 错误；66 个单测 / 14 个 e2e 通过；client `tsc -b` / Vite 构建通过；
+  BOT-1/2 与真实栈还没跑（需要先起基础设施）。
+- 阶段 B（monorepo / OpenAPI / CI / 索引 alias / MQ DLQ / migration）后置。
+- 新模块：`library` 已注册到 `AppModule`；`observability` / `telemetry` / `social` 等
+  仍可能没注册或没有对应表，改之前先确认依赖接完。
 
 ## 技术栈
 
@@ -90,8 +91,8 @@ cd server && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm --dir server start:dev        # :3000
-pnpm --dir server test             # Jest，当前 2 个 spec / 44 tests
-pnpm --dir server test:e2e
+pnpm --dir server test             # Jest，当前 4 个 spec / 66 tests
+pnpm --dir server test:e2e         # 当前 2 suites / 14 tests（含阶段 A API 契约）
 pnpm --dir server eval:rag         # 端到端实验
 pnpm --dir server eval:retrieval   # 检索消融
 pnpm --dir server eval:ci          # 回归门禁（需基础设施）
@@ -111,7 +112,7 @@ pnpm test:server
 | ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
 | ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
 | ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
-| ④ E2E | Playwright（Phase 2） | `pnpm test:e2e`（待接） |
+| ④ E2E / BOT | Playwright（阶段 A 先跑 BOT-1/2/7/10；阶段 B 补齐） | `pnpm test:e2e`（待接） |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
 评测不是单测：单测 fake 外部模型；真实模型只进评测流水线 / nightly。
@@ -119,7 +120,8 @@ pnpm test:server
 
 ## 设计文档
 
-- [AI 友好设计（作品集版）](../../../docs/specs/2026-12-08-ai-friendly-design.md)
+- [内部团队知识库 A/B 两阶段（当前）](../../../docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)
+- [AI 友好设计（作品集版，部分目标已被取代）](../../../docs/specs/2026-12-08-ai-friendly-design.md)
 - [ADR 0001–0007](../../../docs/adr/)
 - [评测指南](../../../docs/EVAL.md) / [运行手册](../../../docs/RUNBOOK.md)
 - [旧改造计划（历史）](../../../docs/specs/2026-12-07-ai-friendly-refactor.md)
@@ -139,7 +141,7 @@ pnpm test:server
 | 任务 | 必读 |
 | --- | --- |
 | 前端页面 / 组件 | 本页「分层与硬约束」+ `client/src/api/` |
-| 后端接口 / 数据表 / 业务规则 | 本页 + [设计 spec](../../../docs/specs/2026-12-08-ai-friendly-design.md) |
+| 后端接口 / 数据表 / 业务规则 | 本页 + [当前设计 spec](../../../docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) |
 | 写测试 / 改测试 | [tdd skill](../tdd/SKILL.md) |
 | 检索 / 分块 / 模型 | [EVAL.md](../../../docs/EVAL.md) |
 | 发布 / 排障 / 回滚 | [RUNBOOK.md](../../../docs/RUNBOOK.md) |
@@ -165,5 +167,5 @@ pnpm test:server
 - MQ 消费失败无重试/DLQ；索引任务会丢，靠重建脚本补偿。
 - ES 索引固定 `kh_chunk`，没有 alias / 版本；重建有半成品风险。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 163 个未跟踪文件已分批提交为 WIP；新模块仍可能没注册或没建表，不要假设它们能跑。
+- 阶段 A 批次 1 已提交；BOT / 真实栈验证还没跑。新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

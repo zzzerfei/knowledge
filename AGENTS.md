@@ -1,8 +1,10 @@
 # 项目规则
 
 > `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
-> 当前阶段：AI 友好改造 Phase 0（设计已确认，待执行）；MCP 延后到 Phase 4 可选；
-> 分支 `feature/ai-friendly-refactor`。
+> 当前阶段：内部团队知识库阶段 A（批次 1 已提交：库级可见性 + 多团队 + API 契约）；
+> 阶段 B（monorepo / OpenAPI / CI / 索引 alias）后置；MCP 延后；
+> 分支 `feature/ai-friendly-refactor`；
+> 当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准。
 
 ## 开工前先读 project-guide
 
@@ -27,13 +29,14 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 ## 这个项目的现状
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
-- 缺口：只有 2 个真实 spec；没有集成/API 契约/E2E、没有 TypeORM migration 流程、
-  没有 OpenAPI、`ai-stream.service.ts` 等大文件难维护、MQ 无重试/DLQ。
-- Phase 1 已恢复绿色：`tsc` 0 错误、44 个测试通过、client `tsc -b` / Vite 构建通过；
-  163 个未跟踪文件已分批提交。新模块仍有未注册/未迁移部分，Phase 2 继续。
+- 缺口：BOT / 真实栈验证 / OpenAPI / TypeORM migration 流程还没有；
+  `ai-stream.service.ts` 等大文件难维护；MQ 无重试/DLQ。
+- 阶段 A 批次 1 已提交：`tsc` 0 错误、66 个单测 / 14 个 e2e 通过、client `tsc -b` /
+  Vite 构建通过；BOT-1/2 与真实栈待起基础设施。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
-- 设计评审稿：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
-- 改造计划：[docs/specs/2026-12-07-ai-friendly-refactor.md](docs/specs/2026-12-07-ai-friendly-refactor.md)。
+- 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
+- 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
+- 历史改造计划：[docs/specs/2026-12-07-ai-friendly-refactor.md](docs/specs/2026-12-07-ai-friendly-refactor.md)。
 - 评测 / 运行手册：[docs/EVAL.md](docs/EVAL.md) · [docs/RUNBOOK.md](docs/RUNBOOK.md)。
 
 ## 命令
@@ -44,7 +47,7 @@ cd server && docker compose up -d
 
 # 后端
 pnpm --dir server start:dev
-pnpm --dir server test          # Jest，rootDir=src，当前 2 个 .spec.ts / 44 tests
+pnpm --dir server test          # Jest，rootDir=src，当前 4 个 .spec.ts / 66 tests
 pnpm --dir server test:e2e
 pnpm --dir server eval:rag      # 端到端实验
 pnpm --dir server eval:retrieval

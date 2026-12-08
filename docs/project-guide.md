@@ -15,8 +15,8 @@
 
 当前阶段：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）、5（shared / OpenAPI /
 CI）、6a（ES 索引 alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、6c（TypeORM
-migration）、6d（数据清理 / baseline / 反馈数据集）已提交；BOT-1/2/7/8/9/10 已通过
-本机真实栈（`pnpm test:e2e:bot`，6 tests）；6e 部署待做。
+migration）、6d（数据清理 / baseline / 反馈数据集）、6e（单机 Docker + 补 BOT）
+已提交；BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）。
 
 ## 技术栈
 
@@ -50,7 +50,10 @@ apps/api/scripts/              # seed 文档、语料、reindex、ES alias 迁�
 apps/api/init-scripts/         # PostgreSQL 建表与预置数据
 apps/api/migrations/           # 存量 SQL，由 TypeORM migration 执行
 apps/api/src/database/         # DataSource、实体清单、TypeORM migration 类
-apps/api/docker-compose.yml    # 本地基础设施
+apps/api/docker-compose.yml    # 基础设施 + 可选 app profile
+apps/api/Dockerfile            # API 生产镜像
+apps/web/Dockerfile            # Web 静态镜像（nginx）
+apps/web/nginx.conf            # /api 反代 + SSE
 packages/shared/src/           # 生成 API 类型 + 跨端角色/权限/状态常量
 scripts/                       # CI 辅助（500 行门禁等）
 .github/workflows/             # GitHub Actions
@@ -100,6 +103,9 @@ pnpm lint                            # ESLint（后端 warning 基线）+ oxlint
 pnpm openapi:generate                # 生成 packages/shared/openapi.json + api-types.d.ts
 pnpm openapi:check                   # 生成后 git diff，CI 用
 pnpm check:file-size                 # 只检查新增 / 修改代码文件是否超 500 行
+pnpm check:compose                   # 校验 app + infra compose 配置
+pnpm docker:up                       # 一键起应用 + 基础设施；Web :8080
+pnpm docker:down
 pnpm verify                              # 本地跑与 CI 相同的验证链
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
@@ -152,7 +158,7 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限、员工反馈、管理端处理 / 提升 /
    用例列表；批次 5 已接入 `/openapi.json` / `/docs` 与 `packages/shared` 生成类型。
 3. **E2E/BOT**：Playwright 主链路（登录 → 库 → 上传 → 发布 → 搜索 → 问答 → 引用 → 反馈）；
-   BOT-1/2/7/8/9/10 已通过本机真实栈；阶段 B 再补其余 BOT。
+   BOT-1…10 全部通过本机真实栈。
 4. **评测门禁**：沿用 `eval:ci`；改检索/分块/模型必须跑；阶段 B 重跑 baseline。
 
 原则：外部模型和 MinerU 在测试里 fake；真实调用只进 nightly eval。
@@ -160,7 +166,7 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 ## 已知坑
 
 - 已有阶段 A 的库可见性、反馈闭环、健康检查纯函数 / service / API 契约测试；
-  BOT-1/2/7/8/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，6 tests）；OpenAPI 已接入，
+  BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）；OpenAPI 已接入，
   但旧 `types.ts` 仍需逐步迁到生成类型。
 - ES 读写只走别名 `kh_chunk` / `kh_document`；重建写 `_vN` 并原子切别名，不要直接写
   固定索引名。暂存旧 concrete 索引先跑 `pnpm --dir apps/api es:aliases:migrate`。
@@ -176,11 +182,11 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交：`tsc` 0、113 单测、
-  38 e2e、client 构建通过；BOT-1/2/7/8/9/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
-  正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问；ES 别名已迁移并支持重建 /
-  回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库测试；
-  baseline 已更新到 `548fa74`。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d / 6e 已提交：`tsc` 0、
+  113 单测、38 e2e、client 构建通过；BOT-1…10 全部通过本机真实栈；`/ready` 实测
+  PG / ES / Redis 正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问；ES 别名已迁移
+  并支持重建 / 回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库
+  测试；baseline 已更新到 `548fa74`；单机 Docker 可一键起应用 + 基础设施。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `pnpm --dir apps/api eval:clean -- --apply`。

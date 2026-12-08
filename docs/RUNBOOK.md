@@ -8,6 +8,7 @@
 | 能力 | 当前 | 目标 |
 | --- | --- | --- |
 | 本地基础设施 | `docker compose up -d` 可用 | 保留 |
+| 应用 Docker | `pnpm docker:up` 起 API + Web + 基础设施；Web :8080 | 服务器部署 / HTTPS |
 | 健康检查 | `GET /health` + `GET /ready`（PG / ES / Redis 关键依赖） | 保留 |
 | 数据库迁移 | `init-scripts` 建表 + TypeORM `migration:run/revert/show`；`synchronize: false` | 保留 |
 | 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
@@ -73,7 +74,23 @@ pnpm dev:web
 
 浏览器打开 `http://localhost:5173`；`/api` 代理到 `3000`。
 
-### 2.5 预置账号
+### 2.5 一键 Docker（应用 + 基础设施）
+
+```bash
+cp apps/api/.env.example apps/api/.env   # 首次；填模型 Key
+pnpm docker:up
+```
+
+- Web：`http://localhost:8080`，nginx 把 `/api/` 反代到 `api:3000`，SSE 已关缓冲。
+- API：`http://localhost:3000`，直接访问健康检查 / Swagger。
+- 停栈：`pnpm docker:down`；数据卷保留。
+- 只校验配置不启动：`pnpm check:compose`。
+
+应用镜像用 `apps/api/Dockerfile` / `apps/web/Dockerfile` 构建；API 运行时连
+compose 内的 `postgres` / `mongodb` / `redis` / `rabbitmq` / `es` / `rustfs`。
+`RUSTFS_PUBLIC_URL` 仍是宿主机地址，浏览器上传/预览要能访问 `localhost:9100`。
+
+### 2.6 预置账号
 
 `apps/api/init-scripts/postgresql/init.sql`：
 
@@ -86,7 +103,7 @@ pnpm dev:web
 ## 3. 停止与重置
 
 ```bash
-cd server
+cd apps/api
 docker compose down          # 停止，保留数据
 docker compose down -v       # 危险：删除所有卷和本地数据
 ```

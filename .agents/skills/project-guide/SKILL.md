@@ -39,9 +39,10 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   `migration:run / revert / show`、空库 `migration:test`。
 - **阶段 B 批次 6d 已提交**：`eval:clean`、新 policy / tech baseline、反馈用例导出、
   BOT-8。
+- **阶段 B 批次 6e 已提交**：API / Web Dockerfile、nginx SSE 反代、app compose
+  profile、`check:compose`、BOT-3/4/5/6。
 - 验证：`tsc` 0 错误；113 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
-  BOT-1/2/7/8/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，6 tests）；根 `pnpm build` 通过。
-- 后续 6e 部署。
+  BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）；根 `pnpm build` 通过。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
 
@@ -79,7 +80,10 @@ apps/api/src/
 apps/api/scripts/              # seed 文档、语料、reindex、ES alias 迁移、DLQ 重放
 apps/api/migrations/           # 存量 SQL，由 TypeORM migration 执行
 apps/api/src/database/         # DataSource、实体清单、migration 类
-apps/api/docker-compose.yml    # 本地基础设施
+apps/api/docker-compose.yml    # 基础设施 + 可选 app profile
+apps/api/Dockerfile            # API 生产镜像
+apps/web/Dockerfile            # Web 静态镜像（nginx）
+apps/web/nginx.conf            # /api 反代 + SSE
 docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 ```
 
@@ -140,6 +144,9 @@ pnpm lint                            # ESLint + oxlint
 pnpm openapi:generate                # 生成 shared OpenAPI / API 类型
 pnpm openapi:check                   # CI 检查生成 diff
 pnpm check:file-size                 # 新增/修改文件 500 行门禁
+pnpm check:compose                   # 校验 app + infra compose
+pnpm docker:up                       # 一键起应用 + 基础设施；Web :8080
+pnpm docker:down
 pnpm verify                              # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
@@ -152,7 +159,7 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 | ① 纯函数 | `apps/api/src/**/*.spec.ts` | `pnpm --dir apps/api test` |
 | ② Service | `apps/api/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir apps/api test` |
 | ③ API 契约 | `apps/api/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir apps/api test:e2e` |
-| ④ E2E / BOT | Playwright（BOT-1/2/7/8/9/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
+| ④ E2E / BOT | Playwright（BOT-1…10 全部通过） | `pnpm test:e2e:bot`（需本地基础设施） |
 | ⑤ 契约 / CI | `/openapi.json`、`packages/shared`、GitHub Actions | `pnpm openapi:check` + `pnpm verify` |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
@@ -212,6 +219,6 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 - 重建锁是单实例内存锁；多实例要换 Redis 锁。重建窗口内的新写入不会进新版本。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
 - BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `eval:clean -- --apply`。
-- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交；BOT-1/2/7/8/9/10 已通过；
+- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b / 6c / 6d / 6e 已提交；BOT-1…10 全部通过；
   `telemetry` / `social` 等新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

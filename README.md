@@ -2,14 +2,15 @@
 
 一个面向团队的知识库中台：文档从上传、审核、发布，到全文检索、混合检索、Agentic RAG 问答、知识图谱，形成一条完整的知识生产与消费链路。
 
-前端 React 管理台与服务端 NestJS API 同仓库维护，目录分为 `client` 和 `server`。
+前端 React 管理台与服务端 NestJS API 同仓库维护：`apps/web` + `apps/api` +
+`packages/shared`。
 
 ## 功能概览
 
 - **文档生命周期**：草稿 / 待审核 / 已发布 / 已归档，发布支持可选的审核流程
 - **异步发布管线**：文档发布后经 RabbitMQ 分发到三条索引链路
-  - RAG 分块 + 向量化 → Elasticsearch `kh_chunk`
-  - 文档级关键词索引 → Elasticsearch `kh_document`
+  - RAG 分块 + 向量化 → Elasticsearch 别名 `kh_chunk`（版本索引 `_vN`）
+  - 文档级关键词索引 → Elasticsearch 别名 `kh_document`（版本索引 `_vN`）
   - 实体关系抽取 → Neo4j 知识图谱
 - **混合检索**：BM25 关键词召回 + 向量 kNN 召回 → RRF 融合 → rerank 精排
 - **Agentic RAG**：模型自主调用 `retrieve_knowledge` / `retrieve_graph` / `rewrite_query` / `web_search`，检索不足时改写再查，仍不足才联网
@@ -20,9 +21,12 @@
 
 ## 设计与评测
 
-当前分支处于 AI 友好改造：Phase 0 设计已确认，Phase 1 已恢复绿色（`tsc` 0 / 44 tests / client 构建通过）：
+当前分支已完成阶段 A + 阶段 B 批次 4–6e：`tsc` 0、113 单测 / 38 e2e、BOT-1…10
+全部通过本机真实栈；单机 Docker 可一键起应用 + 基础设施。当前设计与进度以
+[内部团队知识库 v2](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准：
 
-- [AI 友好设计（作品集版）](docs/specs/2026-12-08-ai-friendly-design.md)
+- [内部团队知识库 A/B 两阶段（当前）](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)
+- [AI 友好设计（作品集版，部分目标已被取代）](docs/specs/2026-12-08-ai-friendly-design.md)
 - [ADR 0001–0007](docs/adr/)
 - [评测指南](docs/EVAL.md) / [运行手册](docs/RUNBOOK.md)
 
@@ -169,7 +173,17 @@ pnpm dev:web
 
 浏览器打开 `http://localhost:5173`，开发环境 `/api` 代理到 3000。
 
-### 5. API 契约与 CI
+### 5. 一键 Docker（可选）
+
+```bash
+cp apps/api/.env.example apps/api/.env   # 首次；填模型 Key
+pnpm docker:up
+```
+
+Web 打开 `http://localhost:8080`，nginx 把 `/api/` 反代到 `api:3000`；API 仍暴露
+`http://localhost:3000`。停栈用 `pnpm docker:down`，只校验配置用 `pnpm check:compose`。
+
+### 6. API 契约与 CI
 
 - Swagger UI：`http://localhost:3000/docs`；机器可读契约：`/openapi.json`
 - 共享类型 / 常量：`packages/shared`
@@ -177,7 +191,7 @@ pnpm dev:web
 - `pnpm openapi:check`：CI 检查生成 diff
 - `pnpm lint` / `pnpm verify`：根 lint、类型、测试、构建、OpenAPI、500 行门禁
 
-### 6. 验证
+### 7. 验证
 
 ```bash
 pnpm typecheck
@@ -186,7 +200,9 @@ pnpm test:e2e
 pnpm build
 pnpm openapi:check
 pnpm check:file-size
+pnpm check:compose
 # 或一次跑完：pnpm verify
+# 真实栈页面：pnpm test:e2e:bot（需要基础设施 + API + Web）
 ```
 
 ### 预置账号
@@ -252,7 +268,7 @@ pnpm check:file-size
 - **权限计算没有缓存**：每次鉴权会查询用户角色与权限，QPS 高时会成为瓶颈
 - **refresh token 不可撤销**：无状态签发，改密或封禁后旧 token 在有效期内仍可用
 - **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`
-- **评测 baseline 过期**：`eval:rag` / `eval:retrieval` / `eval:ci` 已接入，但 baseline 仍是旧 git SHA 的结果
+- **评测 baseline 已更新**：`eval:rag` / `eval:retrieval` / `eval:ci` 已接入；生成新 baseline 前先跑 `eval:clean -- --apply`，避免 BOT 数据成为干扰项
 - **新模块未全部接完**：library / observability 已注册；telemetry / social 等仍可能没有对应表
 - **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现
 - **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用
@@ -267,4 +283,4 @@ pnpm check:file-size
 
 ## 说明
 
-本项目在开源知识库项目基础上做了整理与二次开发，用于个人学习与面试演示。
+本项目在开源知识库项目基础上做了整理与二次开发，用于内部团队知识库。

@@ -15,7 +15,7 @@
 | `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `apps/api/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
 | 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载；重复提升 / 重复导出幂等 |
-| 当前工作区 | 阶段 B 批次 6d：`tsc` 0、113 个单测 / 38 个 e2e、BOT 6 条、client 构建通过；baseline 已重跑 |
+| 当前工作区 | 阶段 B 批次 6e：`tsc` 0、113 个单测 / 38 个 e2e、BOT 10 条、client 构建通过；baseline 已重跑 |
 
 当前 baseline 生成于 `548fa74`（2026-12-08），语料 101 篇；policy 带 1 条反馈用例，
 数据集版本 `retrieval-v2+feedback-1`。旧 baseline（`47a5d02`）保留在 §4.3 做对比。

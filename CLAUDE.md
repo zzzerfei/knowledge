@@ -3,7 +3,8 @@
 > `CLAUDE.md` 与 `AGENTS.md` 必须逐字相同：改一份就同步另一份。
 > 当前阶段：内部团队知识库阶段 A 已完成；阶段 B 批次 4（monorepo）/ 5（shared /
 > OpenAPI / CI）/ 6a（ES 索引 alias）/ 6b（MQ 幂等 / 重试 / DLQ）/ 6c（TypeORM
-> migration）/ 6d（数据清理 / baseline / 反馈数据集）已提交；6e 部署待做；MCP 延后；
+> migration）/ 6d（数据清理 / baseline / 反馈数据集）/ 6e（单机 Docker + 补 BOT）
+> 已提交；MCP 延后；
 > 分支 `feature/ai-friendly-refactor`；
 > 当前设计以 [docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准。
 
@@ -31,10 +32,10 @@ ES/Neo4j/RabbitMQ/Redis + React/AntD。分层和命令以 project-guide 为准�
 
 - 能跑：文档上传/解析/发布、混合检索、引用问答、Agentic RAG、图谱、评测。
 - 缺口：`ai-stream.service.ts` 等大文件难维护；多实例部署 / 告警未接。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交：`tsc` 0 错误、
-  113 个单测 / 38 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1/2/7/8/9/10 已通过
-  本机真实栈（`pnpm test:e2e:bot`，6 tests）；ES 别名、MQ 重试 / DLQ、TypeORM
-  migration、新 baseline 已落地。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d / 6e 已提交：`tsc` 0
+  错误、113 个单测 / 38 个 e2e 通过、client `tsc -b` / Vite 构建通过；BOT-1…10 全部
+  通过本机真实栈（`pnpm test:e2e:bot`，10 tests）；ES 别名、MQ 重试 / DLQ、TypeORM
+  migration、新 baseline、单机 Docker 已落地。
 - 当前目标不是重写，而是**在旧代码上补 AI 友好的接缝**：测试、契约、迁移、入口规则、小文件。
 - 当前设计：[docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)。
 - 作品集版设计（部分目标已被取代）：[docs/specs/2026-12-08-ai-friendly-design.md](docs/specs/2026-12-08-ai-friendly-design.md)。
@@ -78,6 +79,9 @@ pnpm lint                         # ESLint + oxlint
 pnpm openapi:generate             # 生成 shared OpenAPI / API 类型
 pnpm openapi:check                # CI 检查生成 diff
 pnpm check:file-size              # 新增/修改文件 500 行门禁
+pnpm check:compose                # 校验 app + infra compose
+pnpm docker:up                    # 一键起应用 + 基础设施；Web :8080
+pnpm docker:down
 pnpm verify                           # 本地与 CI 同链路
 pnpm test:server
 pnpm test:e2e:bot                 # Playwright BOT；需要本地基础设施 + apps/api + apps/web

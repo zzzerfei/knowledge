@@ -29,6 +29,19 @@ export class RedisService implements OnModuleDestroy {
     await this.client.set(key, value);
   }
 
+  /** SET NX：用于消费幂等抢占；返回 false 表示 key 已存在 */
+  async setIfAbsent(
+    key: string,
+    value: string,
+    ttlSeconds?: number,
+  ): Promise<boolean> {
+    const result =
+      ttlSeconds !== undefined
+        ? await this.client.set(key, value, 'EX', ttlSeconds, 'NX')
+        : await this.client.set(key, value, 'NX');
+    return result === 'OK';
+  }
+
   async del(key: string): Promise<void> {
     await this.client.del(key);
   }

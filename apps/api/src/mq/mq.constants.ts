@@ -17,6 +17,13 @@ export const RAG_REINDEX_QUEUE = 'kh.rag.reindex.queue';
 export const SEARCH_INDEX_QUEUE = 'kh.search.index.queue';
 export const KG_GRAPH_QUEUE = 'kh.kg.graph.queue';
 
+/** 三路管线队列；拓扑声明、DLQ 和重放命令共用 */
+export const PIPELINE_QUEUES = [
+  RAG_REINDEX_QUEUE,
+  SEARCH_INDEX_QUEUE,
+  KG_GRAPH_QUEUE,
+] as const;
+
 /** 路由键：按文档 ID 重建 / 删除 */
 export const RAG_RK_BY_IDS = 'rag.reindex.by_ids';
 export const RAG_RK_DELETE = 'rag.reindex.delete';

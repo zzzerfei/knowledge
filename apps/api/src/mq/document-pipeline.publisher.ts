@@ -51,8 +51,10 @@ export class DocumentPipelinePublisher {
 
   /** RAG：按文档 ID 重建向量块 */
   private async triggerRagReindex(documentId: string) {
+    const messageId = randomUUID();
     const message: ReindexMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'BY_DOC_IDS',
       documentIds: [documentId],
     };
@@ -67,8 +69,10 @@ export class DocumentPipelinePublisher {
   }
 
   private async triggerRagDelete(documentId: string) {
+    const messageId = randomUUID();
     const message: ReindexMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'DELETE_BY_DOC_IDS',
       documentIds: [documentId],
     };
@@ -80,8 +84,10 @@ export class DocumentPipelinePublisher {
    * 避免 MQ 塞正文、也不再截断前 1000 字。
    */
   private async triggerSearchIndex(documentId: string) {
+    const messageId = randomUUID();
     const message: SearchIndexMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'INDEX',
       documentId,
     };
@@ -96,8 +102,10 @@ export class DocumentPipelinePublisher {
   }
 
   private async triggerSearchDelete(documentId: string) {
+    const messageId = randomUUID();
     const message: SearchIndexMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'DELETE',
       documentId,
     };
@@ -106,8 +114,10 @@ export class DocumentPipelinePublisher {
 
   /** KG：按文档 ID 建图谱 */
   private async triggerKgBuild(documentId: string) {
+    const messageId = randomUUID();
     const message: KgBuildMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'BUILD_BY_DOC_IDS',
       documentIds: [documentId],
     };
@@ -122,8 +132,10 @@ export class DocumentPipelinePublisher {
   }
 
   private async triggerKgDelete(documentId: string) {
+    const messageId = randomUUID();
     const message: KgBuildMessage = {
-      taskId: randomUUID(),
+      messageId,
+      taskId: messageId,
       type: 'DELETE_BY_DOC_IDS',
       documentIds: [documentId],
     };

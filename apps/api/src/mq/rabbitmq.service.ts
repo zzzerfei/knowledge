@@ -15,6 +15,7 @@ import {
   KG_GRAPH_QUEUE,
   KG_RK_BUILD_BY_IDS,
   KG_RK_DELETE,
+  PIPELINE_QUEUES,
   RAG_REINDEX_EXCHANGE,
   RAG_REINDEX_QUEUE,
   RAG_RK_BY_IDS,
@@ -24,6 +25,14 @@ import {
   SEARCH_RK_DELETE,
   SEARCH_RK_INDEX,
 } from './mq.constants';
+import {
+  buildDlqEnvelope,
+  dlqQueueName,
+  dlqRoutingKey,
+  MQ_DLX,
+  type DlqEnvelope,
+} from './dlq';
+import { RetryExhaustedError, runWithRetries } from './consumer-retry';
 
 export type MessageHandler = (msg: ConsumeMessage) => Promise<void> | void;
 
@@ -33,11 +42,21 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
   private connection: AmqpConnectionManager | null = null;
   private channel: ChannelWrapper | null = null;
   private readonly enabled: boolean;
+  private readonly maxRetries: number;
+  private readonly retryBackoffMs: number;
   private readonly handlers = new Map<string, MessageHandler>();
 
   constructor(private readonly config: ConfigService) {
     this.enabled =
       this.config.get<string>('RABBITMQ_ENABLED', 'true') !== 'false';
+    this.maxRetries = Math.max(
+      0,
+      Number(this.config.get<string>('MQ_MAX_RETRIES', '3')),
+    );
+    this.retryBackoffMs = Math.max(
+      0,
+      Number(this.config.get<string>('MQ_RETRY_BACKOFF_MS', '500')),
+    );
   }
 
   get isEnabled() {
@@ -157,6 +176,7 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
       await this.channel.publish(exchange, routingKey, payload, {
         contentType: 'application/json',
         persistent: true,
+        messageId: this.payloadMessageId(payload),
       });
       return true;
     } catch (error) {
@@ -175,7 +195,7 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** 三个业务队列的积压 / 消费者数；MQ 不可用时返回 null。 */
+  /** 业务队列 + DLQ 的积压 / 消费者数；MQ 不可用时返回 null。 */
   async getQueueStats(): Promise<
     Array<{
       queue: string;
@@ -185,7 +205,10 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     }> | null
   > {
     if (!this.enabled || !this.channel) return null;
-    const queues = [RAG_REINDEX_QUEUE, SEARCH_INDEX_QUEUE, KG_GRAPH_QUEUE];
+    const queues = [
+      ...PIPELINE_QUEUES,
+      ...PIPELINE_QUEUES.map((queue) => dlqQueueName(queue)),
+    ];
     return Promise.all(
       queues.map(async (queue) => {
         try {
@@ -203,7 +226,35 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /** 重试耗尽的原始消息投到死信交换机，保留来源与原 payload */
+  async publishDlq(queue: string, envelope: DlqEnvelope): Promise<boolean> {
+    if (!this.enabled || !this.channel) {
+      this.logger.warn(`跳过 DLQ 投递（MQ 不可用）：queue=${queue}`);
+      return false;
+    }
+    try {
+      await this.channel.publish(MQ_DLX, dlqRoutingKey(queue), envelope, {
+        contentType: 'application/json',
+        persistent: true,
+        messageId: envelope.messageId ?? undefined,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `DLQ 投递失败 queue=${queue}: ${this.errorMessage(error)}`,
+      );
+      return false;
+    }
+  }
+
   private async assertTopology(ch: ConfirmChannel) {
+    await ch.assertExchange(MQ_DLX, 'direct', { durable: true });
+    for (const queue of PIPELINE_QUEUES) {
+      const dlq = dlqQueueName(queue);
+      await ch.assertQueue(dlq, { durable: true });
+      await ch.bindQueue(dlq, MQ_DLX, dlqRoutingKey(queue));
+    }
+
     await ch.assertExchange(RAG_REINDEX_EXCHANGE, 'topic', { durable: true });
     await ch.assertQueue(RAG_REINDEX_QUEUE, { durable: true });
     await ch.bindQueue(RAG_REINDEX_QUEUE, RAG_REINDEX_EXCHANGE, RAG_RK_BY_IDS);
@@ -227,7 +278,7 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
     await ch.bindQueue(KG_GRAPH_QUEUE, KG_GRAPH_EXCHANGE, KG_RK_BUILD_BY_IDS);
     await ch.bindQueue(KG_GRAPH_QUEUE, KG_GRAPH_EXCHANGE, KG_RK_DELETE);
 
-    this.logger.log('RabbitMQ 拓扑已声明（RAG + Search + KG）');
+    this.logger.log('RabbitMQ 拓扑已声明（RAG + Search + KG + DLQ）');
   }
 
   private async bindConsumers(ch: ConfirmChannel) {
@@ -235,16 +286,80 @@ export class RabbitMqService implements OnModuleInit, OnModuleDestroy {
       await ch.consume(queue, async (msg) => {
         if (!msg) return;
         try {
-          await handler(msg);
+          const attempts = await runWithRetries({
+            run: async () => {
+              await handler(msg);
+            },
+            maxRetries: this.maxRetries,
+            backoffMs: this.retryBackoffMs,
+            onRetry: (error, attempt, delayMs) => {
+              this.logger.warn(
+                `消费重试 queue=${queue} attempt=${attempt}/${this.maxRetries} ` +
+                  `delay=${delayMs}ms error=${this.errorMessage(error)}`,
+              );
+            },
+          });
           ch.ack(msg);
+          if (attempts > 1) {
+            this.logger.log(`消费成功（第 ${attempts} 次尝试）queue=${queue}`);
+          }
         } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          this.logger.error(`消费失败 queue=${queue}: ${message}`);
-          ch.nack(msg, false, false);
+          const attempts =
+            error instanceof RetryExhaustedError ? error.attempts : 1;
+          const failure =
+            error instanceof RetryExhaustedError ? error.cause : error;
+          this.logger.error(
+            `消费失败进入 DLQ queue=${queue} attempts=${attempts}: ` +
+              this.errorMessage(failure),
+          );
+          const envelope = buildDlqEnvelope({
+            queue,
+            exchange: msg.fields.exchange,
+            routingKey: msg.fields.routingKey,
+            messageId: this.messageIdOf(msg),
+            attempts,
+            error: failure,
+            payload: this.parsePayload(msg),
+          });
+          const published = await this.publishDlq(queue, envelope);
+          if (published) {
+            ch.ack(msg);
+          } else {
+            // DLQ 也写不进去时丢掉原消息，避免无限重回队列；靠重建补偿
+            ch.nack(msg, false, false);
+          }
         }
       });
       this.logger.log(`已注册消费者：${queue}`);
+    }
+  }
+
+  /** AMQP 属性优先；旧消息回退 payload 的 messageId / taskId */
+  private messageIdOf(msg: ConsumeMessage): string | null {
+    const property = msg.properties?.messageId;
+    if (typeof property === 'string' && property) return property;
+    const payload = this.parsePayload(msg);
+    if (payload && typeof payload === 'object') {
+      const value = payload as { messageId?: unknown; taskId?: unknown };
+      if (typeof value.messageId === 'string') return value.messageId;
+      if (typeof value.taskId === 'string') return value.taskId;
+    }
+    return null;
+  }
+
+  private payloadMessageId(payload: unknown): string | undefined {
+    if (!payload || typeof payload !== 'object') return undefined;
+    const value = (payload as { messageId?: unknown }).messageId;
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  /** DLQ 里保留可读 JSON；解析失败则保留原始字符串 */
+  private parsePayload(msg: ConsumeMessage): unknown {
+    const raw = msg.content.toString('utf8');
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
     }
   }
 }

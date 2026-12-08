@@ -255,7 +255,23 @@ export function judgeOverview(input: {
     });
   }
 
-  const stuck = queues.filter((item) => item.ready > 0 && item.consumers === 0);
+  const dlqBacklog = queues.filter(
+    (item) => item.queue.endsWith(".dlq") && item.ready > 0,
+  );
+  if (dlqBacklog.length) {
+    verdicts.push({
+      level: "bad",
+      title: `DLQ 有 ${dlqBacklog.reduce((sum, item) => sum + item.ready, 0)} 条待处理`,
+      detail:
+        "消费重试已耗尽；排查原因后用 pnpm --dir apps/api dlq:replay 重放，再跑重建补偿。",
+    });
+  }
+  const stuck = queues.filter(
+    (item) =>
+      !item.queue.endsWith(".dlq") &&
+      item.ready > 0 &&
+      item.consumers === 0,
+  );
   if (stuck.length) {
     verdicts.push({
       level: "bad",

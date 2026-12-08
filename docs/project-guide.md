@@ -15,8 +15,8 @@
 
 当前阶段：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）、5（shared / OpenAPI /
 CI）、6a（ES 索引 alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、6c（TypeORM
-migration）已提交；BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；
-6d 评测 / 6e 部署待做。
+migration）、6d（数据清理 / baseline / 反馈数据集）已提交；BOT-1/2/7/8/9/10 已通过
+本机真实栈（`pnpm test:e2e:bot`，6 tests）；6e 部署待做。
 
 ## 技术栈
 
@@ -86,6 +86,7 @@ pnpm --dir apps/api migration:show   # 查看已执行 / 待执行 migration
 pnpm --dir apps/api migration:run    # 执行 migration（新环境 + 旧环境升级）
 pnpm --dir apps/api migration:revert # 回滚最后一个；基线会清空业务表，仅测试库
 pnpm --dir apps/api migration:test   # 临时空库跑 run / revert / 重跑，需要本地 PG
+pnpm --dir apps/api eval:clean       # 清 BOT / 演示数据；默认 dry-run，加 --apply 执行
 pnpm eval:cases:export               # 反馈用例导出为版本化 JSON
 
 # 前端
@@ -141,8 +142,8 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 反馈映射/服务、健康检查、shared 常量、检索指标、`document-access`、ES 索引 alias
 生命周期和 MQ 幂等 / 重试 / DLQ；`apps/api/test` 有 7 个 e2e（38 个测试，含阶段 A 库 /
 反馈 / 健康 / 观测 / OpenAPI / CI 契约）；前端没有组件测试，client 构建通过。
-`eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本已接入并通过类型检查；真实运行需要
-基础设施和模型 Key。
+`eval:retrieval` / `eval:ci` / `eval:cases:export` / `eval:clean` 脚本已接入并通过类型检查；
+真实运行需要基础设施和模型 Key。
 评测是独立的质量门禁，不是单测。
 
 目标（按 A/B 两阶段推进）：
@@ -151,7 +152,7 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 2. **API 契约**：阶段 A 已覆盖库、文档 `libraryId`、搜索、图谱权限、员工反馈、管理端处理 / 提升 /
    用例列表；批次 5 已接入 `/openapi.json` / `/docs` 与 `packages/shared` 生成类型。
 3. **E2E/BOT**：Playwright 主链路（登录 → 库 → 上传 → 发布 → 搜索 → 问答 → 引用 → 反馈）；
-   BOT-1/2/7/9/10 已通过本机真实栈；阶段 B 再补其余 BOT。
+   BOT-1/2/7/8/9/10 已通过本机真实栈；阶段 B 再补其余 BOT。
 4. **评测门禁**：沿用 `eval:ci`；改检索/分块/模型必须跑；阶段 B 重跑 baseline。
 
 原则：外部模型和 MinerU 在测试里 fake；真实调用只进 nightly eval。
@@ -159,7 +160,7 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 ## 已知坑
 
 - 已有阶段 A 的库可见性、反馈闭环、健康检查纯函数 / service / API 契约测试；
-  BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；OpenAPI 已接入，
+  BOT-1/2/7/8/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，6 tests）；OpenAPI 已接入，
   但旧 `types.ts` 仍需逐步迁到生成类型。
 - ES 读写只走别名 `kh_chunk` / `kh_document`；重建写 `_vN` 并原子切别名，不要直接写
   固定索引名。暂存旧 concrete 索引先跑 `pnpm --dir apps/api es:aliases:migrate`。
@@ -175,13 +176,14 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c 已提交：`tsc` 0、113 单测、
-  38 e2e、client 构建通过；BOT-1/2/7/9/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交：`tsc` 0、113 单测、
+  38 e2e、client 构建通过；BOT-1/2/7/8/9/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
   正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问；ES 别名已迁移并支持重建 /
-  回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库测试。
+  回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库测试；
+  baseline 已更新到 `548fa74`。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
-- baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。
+- BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `pnpm --dir apps/api eval:clean -- --apply`。
 - `run-eval-ci.ts` 已修；评测命令以 [EVAL.md](EVAL.md) 的状态表为准。
 
 ## 加一个接口的顺序

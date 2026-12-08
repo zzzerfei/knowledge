@@ -37,9 +37,11 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   `dlq:replay` 重放、状态页 DLQ 积压。
 - **阶段 B 批次 6c 已提交**：TypeORM DataSource、基线 + 5 个存量 migration、
   `migration:run / revert / show`、空库 `migration:test`。
+- **阶段 B 批次 6d 已提交**：`eval:clean`、新 policy / tech baseline、反馈用例导出、
+  BOT-8。
 - 验证：`tsc` 0 错误；113 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
-  BOT-1/2/7/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，5 tests）；根 `pnpm build` 通过。
-- 后续 6d 评测 / 6e 部署。
+  BOT-1/2/7/8/9/10 已通过本机真实栈（`pnpm test:e2e:bot`，6 tests）；根 `pnpm build` 通过。
+- 后续 6e 部署。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
 
@@ -124,6 +126,7 @@ pnpm --dir apps/api migration:show   # 查看 migration 状态
 pnpm --dir apps/api migration:run    # 执行 migration
 pnpm --dir apps/api migration:revert # 回滚最后一个；基线会清空业务表，仅测试库
 pnpm --dir apps/api migration:test   # 临时空库跑 run / revert / 重跑
+pnpm --dir apps/api eval:clean       # 清 BOT / 演示数据；默认 dry-run
 pnpm eval:cases:export               # 反馈用例导出
 
 # 前端
@@ -149,7 +152,7 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 | ① 纯函数 | `apps/api/src/**/*.spec.ts` | `pnpm --dir apps/api test` |
 | ② Service | `apps/api/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir apps/api test` |
 | ③ API 契约 | `apps/api/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir apps/api test:e2e` |
-| ④ E2E / BOT | Playwright（BOT-1/2/7/9/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
+| ④ E2E / BOT | Playwright（BOT-1/2/7/8/9/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
 | ⑤ 契约 / CI | `/openapi.json`、`packages/shared`、GitHub Actions | `pnpm openapi:check` + `pnpm verify` |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
@@ -208,6 +211,7 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
   只在空库 / 测试库执行。
 - 重建锁是单实例内存锁；多实例要换 Redis 锁。重建窗口内的新写入不会进新版本。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
-- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b / 6c 已提交；BOT-1/2/7/9/10 已通过；
+- BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `eval:clean -- --apply`。
+- 阶段 A 批次 1/2/3 与 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交；BOT-1/2/7/8/9/10 已通过；
   `telemetry` / `social` 等新模块仍可能没注册或没建表，不要假设它们能跑。
 - `CLAUDE.md` 里 `stash@{0}` 的说法已过期；`git stash list` 为空。

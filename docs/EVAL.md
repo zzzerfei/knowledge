@@ -14,11 +14,11 @@
 | 门禁纯函数 | 已有：`apps/api/src/ai/eval/gate.ts` |
 | `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `apps/api/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
-| 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载 |
-| 当前工作区 | 阶段 B 批次 5：`tsc` 0、91 个单测 / 38 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
+| 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载；重复提升 / 重复导出幂等 |
+| 当前工作区 | 阶段 B 批次 6d：`tsc` 0、113 个单测 / 38 个 e2e、BOT 6 条、client 构建通过；baseline 已重跑 |
 
-现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
-需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。
+当前 baseline 生成于 `548fa74`（2026-12-08），语料 101 篇；policy 带 1 条反馈用例，
+数据集版本 `retrieval-v2+feedback-1`。旧 baseline（`47a5d02`）保留在 §4.3 做对比。
 
 ## 2. 数据集
 
@@ -41,7 +41,10 @@ pnpm --dir apps/api eval:cases:export
 - 文件包含 `version` / `generatedAt` / `cases`，`cases` 是 `GoldenItem` 形态；
 - `eval:ci` 把它追加到端到端 golden 集；
 - `eval:retrieval` 把可答题并入 policy 检索集，数据集版本会带 `+feedback-N` 后缀；
-- 数据库只做工作流，评测读文件，保证结果可复现；阶段 B 再固化导出批次 / baseline。
+- 数据库只做工作流，评测读文件，保证结果可复现。
+- 批次 6d 实测：同一反馈重复提升返回同一条用例；没有新用例时重复导出不重写文件，
+  `version` / `cases` 保持稳定。当前导出文件版本 `2026-12-08-1`，1 条用例。
+- BOT / 本地演示导出用 `EVAL_FEEDBACK_CASES_OUT` 指向临时文件，不写入仓库数据集。
 
 ### 2.2 题目格式
 
@@ -120,9 +123,35 @@ policy 扩到 50–100 题，覆盖：
 ## 4. 当前 baseline
 
 来源：`apps/api/eval-baseline.json`、`apps/api/eval-baseline-tech.json`
-（gitSha `47a5d02`，2026-11-04）。
+（gitSha `548fa74`，2026-12-08，语料 101 篇）。
 
-### 4.1 policy
+### 4.1 policy（`retrieval-v2+feedback-1`，22 题 + 1 条反馈用例）
+
+| 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| bm25 | 89.5% | 0.768 | 0.800 | 0.0% | 3ms | 5ms |
+| vector | 89.5% | 0.833 | 0.849 | 25.0% | 122ms | 340ms |
+| hybrid | 94.7% | 0.818 | 0.850 | 0.0% | 111ms | 291ms |
+| hybrid-rerank | 94.7% | 0.868 | 0.889 | 25.0% | 460ms | 545ms |
+
+端到端 Agent：10 题；intent / tool / groundedness 1.000，hit@5 0.750，
+precision@5 0.667，completeness 0.875。
+
+### 4.2 tech（`retrieval-tech-v1`，26 题）
+
+| 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| bm25 | 90.0% | 0.712 | 0.782 | 16.7% | 4ms | 5ms |
+| vector | 100.0% | 0.807 | 0.853 | 0.0% | 202ms | 249ms |
+| hybrid | 100.0% | 0.817 | 0.864 | 33.3% | 111ms | 232ms |
+| hybrid-rerank | 100.0% | 0.883 | 0.913 | 16.7% | 365ms | 548ms |
+
+### 4.3 旧 baseline（`47a5d02`，2026-11-04，历史）
+
+<details>
+<summary>展开旧值做对比</summary>
+
+policy（语料 23 篇）：
 
 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -131,7 +160,7 @@ policy 扩到 50–100 题，覆盖：
 | hybrid | 1.000 | 0.944 | 0.959 | 0.00 | 235ms | 298ms |
 | hybrid-rerank | 1.000 | 1.000 | 1.000 | 0.50 | 618ms | 1007ms |
 
-### 4.2 tech
+tech（语料 100 篇）：
 
 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -140,29 +169,17 @@ policy 扩到 50–100 题，覆盖：
 | hybrid | 1.000 | 0.817 | 0.864 | 0.33 | 236ms | 352ms |
 | hybrid-rerank | 1.000 | 0.883 | 0.913 | 0.17 | 1009ms | 1552ms |
 
-### 4.3 阶段 A 当前工作区实测（2026-12-08）
-
-`pnpm --dir apps/api eval:retrieval` 实测；语料 110 篇、policy 题库 22 条（可答 18 / 不可答 4）。
-**这是阶段 A 冒烟结果，不是新 baseline**：当前库含 BOT / 演示数据，baseline 仍停在旧 SHA。
-
-| 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
-| --- | --- | --- | --- | --- | --- | --- |
-| bm25 | 94.4% | 0.803 | 0.838 | 0.0% | 8ms | 19ms |
-| vector | 94.4% | 0.880 | 0.896 | 25.0% | 205ms | 319ms |
-| hybrid | 100.0% | 0.863 | 0.897 | 0.0% | 119ms | 313ms |
-| hybrid-rerank | 100.0% | 0.872 | 0.904 | 25.0% | 381ms | 619ms |
-
-阶段 B 清理测试数据、重建语料索引后重跑并更新 baseline；在此之前不要把本表当门禁基线。
+</details>
 
 ### 4.4 已知问题
 
-1. **policy 题库太容易**：所有模式 Recall@5 都是 100%，指标无法区分改进。
-   扩题前，不要用 policy 的 Recall 证明“优化有效”。
-2. **rerank 在 policy 上放大硬干扰**：hybrid-rerank 的干扰 Top1 是 0.50，
-   hybrid 是 0.00。需要排查：模型对同域干扰的偏好、阈值、金标是否过窄。
-3. **rerank 延迟高**：tech P95 1552ms，policy P95 1007ms；demo 要说明成本。
-4. **baseline 过期**：Phase 1 已让编译和脚本可用，但 baseline 仍是旧 git SHA 的结果；
-   Phase 2/3 重建索引后必须重跑。
+1. **新反馈用例未进 Top-5**：`上线前如何做金丝雀验证？`（金标《生产环境变更与发布流程》）
+   在 hybrid-rerank 下仍未进 Top-5，agent hit@5 = 0.750。下一步查 rerank 排序与金标粒度。
+2. **rerank 放大硬干扰**：policy / tech 的 hybrid-rerank 干扰 Top1 都是 25% / 16.7%，
+   需要继续排查阈值和同域干扰。
+3. **rerank 延迟高**：policy P95 545ms、tech P95 548ms；演示时要说明成本。
+4. **policy 指标仍有天花板**：反馈用例把 Recall 拉低到 94.7%，但题库仍偏容易，
+   扩到 50–100 题前不要用单点提升证明优化有效。
 
 ## 5. 门禁
 
@@ -200,10 +217,16 @@ pnpm --dir apps/api eval:ci -- --update   # 确认口径后更新 baseline
 
 # 把管理端提升的反馈用例导出为版本化 JSON
 pnpm --dir apps/api eval:cases:export
+
+# BOT / 演示数据清理；默认 dry-run
+pnpm --dir apps/api eval:clean
+pnpm --dir apps/api eval:clean -- --apply
 ```
 
 `eval:ci` 需要真实 Postgres / ES / 模型 Key；不要放进单测或普通 CI。
 `pnpm test:all` 只跑 fake / 小样本测试，不调真实模型。
+生成 baseline 前先 `eval:clean -- --apply`，避免 BOT 文档成为干扰项；
+`eval:ci -- --update` 只在确认口径后执行。
 
 ## 7. 失败分析
 
@@ -211,7 +234,7 @@ pnpm --dir apps/api eval:cases:export
 
 | query | 期望 | 实际 | 原因 | 修复 | 前后指标 |
 | --- | --- | --- | --- | --- | --- |
-|  |  |  |  |  |  |
+| 上线前如何做金丝雀验证？ | Top-5 命中《生产环境变更与发布流程》 | hybrid-rerank 未进 Top-5 | 待查：query 与标题词面差异 / rerank 排序 | 待补同义词或调整金标 | 反馈用例加入后 hit@5 0.750；后续重跑同表 |
 
 分析顺序：
 

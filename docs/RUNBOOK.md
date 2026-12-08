@@ -12,7 +12,7 @@
 | 数据库迁移 | `init-scripts` 建表 + TypeORM `migration:run/revert/show`；`synchronize: false` | 保留 |
 | 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
 | MQ 重试 / DLQ | `messageId` 幂等 + 3 次重试 + `*.dlq` + `dlq:replay` | 多实例消费 / 监控告警 |
-| 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用（需基础设施） | 重跑 baseline |
+| 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用；baseline 已更新到 `548fa74` | 扩题 / 持续回归 |
 | trace | `trace_id` 贯穿聊天 / 反馈 / 观测 | 保留 |
 | MCP | 无 | Phase 4：可选只读薄端点 |
 
@@ -214,20 +214,27 @@ routingKey 投回业务队列；如果根因未修复，消息会再次失败并
 
 ## 7. 评测
 
-### 7.1 当前
+### 7.1 命令
 
 ```bash
 pnpm --dir apps/api eval:rag
+pnpm --dir apps/api eval:retrieval
+pnpm --dir apps/api eval:ci                  # 默认检索门禁
+pnpm --dir apps/api eval:ci -- --suite=all   # 检索 + 端到端
+pnpm --dir apps/api eval:ci -- --update      # 确认口径后更新 baseline
+pnpm --dir apps/api eval:cases:export        # 反馈用例 → 版本化 JSON
 ```
 
-### 7.2 已接入命令
+### 7.2 生成 baseline 前
 
 ```bash
-pnpm --dir apps/api eval:retrieval
-pnpm --dir apps/api eval:ci
-pnpm --dir apps/api eval:ci -- --suite=all
-pnpm --dir apps/api eval:ci -- --update   # 确认口径后更新 baseline
+pnpm --dir apps/api eval:clean               # 先看会清哪些 BOT 文档
+pnpm --dir apps/api eval:clean -- --apply
 ```
+
+BOT / 演示数据会成为检索干扰项；清理后再跑 `eval:ci -- --update`。
+当前 baseline 为 `548fa74`，policy `retrieval-v2+feedback-1`、tech `retrieval-tech-v1`，
+两套 `eval:ci` 均 PASS。
 
 评测需要真实 Postgres / ES / 模型 Key；不要放进普通 CI。详见 [EVAL.md](EVAL.md)。
 

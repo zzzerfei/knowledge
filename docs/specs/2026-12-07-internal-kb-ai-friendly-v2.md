@@ -1,8 +1,8 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c 已提交；索引 alias、
-  MQ 可靠性与 TypeORM migration 已落地；BOT-1/2/7/9/10 已通过本机真实栈（5 tests）；
-  批次 6d–6e（评测 / 部署）待做
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d 已提交；索引
+  alias、MQ 可靠性、TypeORM migration、新 baseline 已落地；BOT-1/2/7/8/9/10 已通过
+  本机真实栈（6 tests）；批次 6e（部署）待做
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -394,7 +394,7 @@ Playwright、CI。
 - **验收标准**：AC-11（B 部分）, AC-19, AC-20, AC-21, AC-22（B 部分）, AC-24
 - **交接物**：alias / reindex / rollback、DLQ 重放、migration 流程、新 baseline、反馈数据集、单机 compose、BOT-3/4/5/6/8/9
 - **进度（2026-12-08）**：6a（alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、
-  6c（TypeORM migration）已提交；6d 数据 / 评测、6e 部署待做。
+  6c（TypeORM migration）、6d（数据清理 / baseline / 反馈数据集）已提交；6e 部署待做。
 
 **批次 6a（阶段 B）：ES 索引 alias / 重建 / 回滚**
 
@@ -426,6 +426,17 @@ Playwright、CI。
 - **状态（2026-12-08）**：已实施并提交（`a0e7c1b`）；基线 migration 执行幂等
   `init.sql`，5 个存量 SQL 各自提供 up/down；`migration:test` 在临时库验证空库执行 6 个
   迁移、19 张业务表、全部 revert 后重跑；本地库已执行并记录 6 个迁移。
+
+**批次 6d（阶段 B）：数据清理 / baseline / 反馈数据集**
+
+- **Goal**：评测数据干净、baseline 可复现、反馈用例可导出回归
+- **验收标准**：AC-11（B 部分）、AC-10（B 部分）
+- **交接物**：`eval:clean`、新 policy / tech baseline、`eval-feedback-cases.json`、
+  BOT-8、EVAL 失败样例
+- **状态（2026-12-08）**：已提交（`3eb4e2d`）；`eval:clean` 清 17 篇 BOT 文档和 2 条
+  BOT 用例；语料回到 101 篇；policy `retrieval-v2+feedback-1`、tech `retrieval-tech-v1`
+  重新生成 baseline（`548fa74`），两种数据集 `eval:ci` 均 PASS；反馈用例重复提升 /
+  重复导出幂等，BOT-8 通过。
 
 ## 不在范围内
 
@@ -495,7 +506,7 @@ Playwright、CI。
 ### 追溯自检
 
 - 22 条 US 均有至少一条 AC 覆盖；24 条 AC 均写了「怎么验」。
-- 阶段 A 跑 4 条 BOT（BOT-1/2/7/10），阶段 B 补 6 条（BOT-3/4/5/6/8/9），其中 BOT-9 已通过；
+- 阶段 A 跑 4 条 BOT（BOT-1/2/7/10），阶段 B 补 6 条（BOT-3/4/5/6/8/9），其中 BOT-8 / BOT-9 已通过；
   跨端接线 / 权限 / 持久化 / 索引生效类 AC 都有 BOT 或阶段 B 明确承接。
 - 需要真实模型 / 基础设施的只有 AC-11（评测门禁），明确不进默认 CI；BOT 默认
   也不进 PR CI。

@@ -26,6 +26,7 @@
     "eval:retrieval": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register src/ai/eval/run-retrieval-benchmark.ts",
     "eval:ci": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register src/ai/eval/run-eval-ci.ts",
     "eval:cases:export": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register src/ai/eval/export-feedback-cases.ts",
+    "eval:clean": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register scripts/clean-eval-data.ts",
     "openapi:generate": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register scripts/generate-openapi.ts",
     "es:aliases:migrate": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register scripts/migrate-es-aliases.ts",
     "dlq:replay": "ts-node -O '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' -r tsconfig-paths/register scripts/replay-dlq.ts",

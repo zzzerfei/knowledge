@@ -1,6 +1,9 @@
 import { Logger } from "@nestjs/common";
 import type { DataSource } from "typeorm";
-import { DocumentEntity } from "../../document/entities/document.entity";
+import {
+  DocumentEntity,
+  DocumentStatus,
+} from "../../document/entities/document.entity";
 import { RoleCode } from "../../common/constants/roles";
 import type { AuthUser } from "../../auth/auth-user.interface";
 import {
@@ -98,7 +101,9 @@ export async function resolveGoldDocIds(
 
 /** 语料统计：写进 baseline，指标脱离语料规模就没有意义。 */
 export async function corpusStats(dataSource: DataSource) {
-  const documents = await dataSource.getRepository(DocumentEntity).count();
+  const documents = await dataSource.getRepository(DocumentEntity).count({
+    where: { deleted: false, status: DocumentStatus.Published },
+  });
   return { documents };
 }
 

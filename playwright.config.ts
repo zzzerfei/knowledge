@@ -20,13 +20,13 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'pnpm --dir server start:bot',
+      command: 'pnpm --dir apps/api start:bot',
       url: `${API_URL}/health`,
       reuseExistingServer: true,
       timeout: 300_000,
     },
     {
-      command: 'pnpm --dir client dev:bot',
+      command: 'pnpm --dir apps/web dev:bot',
       url: WEB_URL,
       reuseExistingServer: true,
       timeout: 120_000,

@@ -27,9 +27,11 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   反馈闭环（员工点赞/点踩、管理端处理、`kh_eval_case`、导出命令、BOT-7）。
 - **阶段 A 批次 3 已提交**：`/health` + `/ready`、`ObservabilityModule` /
   `/admin/observability`、反馈到 trace、BOT-10、阶段 A 检索消融记录。
+- **阶段 B 批次 4 已提交**：`apps/web` + `apps/api` + `packages/shared` +
+  根 workspace / 根脚本；业务零改动。
 - 验证：`tsc` 0 错误；89 个单测 / 33 个 e2e 通过；client `tsc -b` / Vite 构建通过；
-  BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）。
-- 阶段 B（monorepo / OpenAPI / CI / 索引 alias / MQ DLQ / migration）后置。
+  BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；根 `pnpm build` 通过。
+- 后续 OpenAPI / CI / 索引 alias / MQ DLQ / migration 后置。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
 
@@ -53,20 +55,20 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
 ## 目录
 
 ```text
-client/src/
+apps/web/src/
   pages/        # 业务页 + admin 管理页
   components/   # 图谱、文件图标、品牌等
   api/          # 所有请求集中在这里
-server/src/
+apps/api/src/
   auth/ user/ team/          # JWT + 角色 + 权限码
   document/                  # 文档 CRUD / 审核 / 解析
   pipeline/                  # 分块、embedding、ES 索引、图谱抽取
   ai/                        # 混合检索、Agentic RAG、记忆、prompts、评测
   library/ category/ share/ social/ notification/ version/  # 新模块
   search/ mq/ graph/ storage/ redis/ observability/ telemetry/
-server/scripts/              # seed 文档、语料、reindex
-server/migrations/           # SQL migration（Phase 2 接 TypeORM migration 流程）
-server/docker-compose.yml    # 本地基础设施
+apps/api/scripts/              # seed 文档、语料、reindex
+apps/api/migrations/           # SQL migration（Phase 2 接 TypeORM migration 流程）
+apps/api/docker-compose.yml    # 本地基础设施
 docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 ```
 
@@ -83,40 +85,46 @@ docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 - 文件尽量 <500 行；大文件先拆职责再加分支。
 - 只改本次接缝涉及的模块；不要顺手重构 30k 行平台。
 
-**前端**：页面 / 组件 / `client/src/api/` 请求层。请求集中在 `client/src/api/`，
+**前端**：页面 / 组件 / `apps/web/src/api/` 请求层。请求集中在 `apps/web/src/api/`，
 不要在页面里散落 fetch。
 
 ## 命令
 
 ```bash
+# 根目录：安装 workspace 依赖
+pnpm install
+
 # 基础设施
-cd server && cp .env.example .env && docker compose up -d
+cd apps/api && cp .env.example .env && docker compose up -d
+# 或从根目录：pnpm infra:up / pnpm infra:down
 
 # 后端
-pnpm --dir server start:dev        # :3000
-pnpm --dir server test             # Jest，当前 8 个 spec / 89 tests
-pnpm --dir server test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
-pnpm --dir server eval:rag         # 端到端实验
-pnpm --dir server eval:retrieval   # 检索消融
-pnpm --dir server eval:ci          # 回归门禁（需基础设施）
-pnpm --dir server eval:cases:export # 反馈用例导出
+pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
+pnpm --dir apps/api test             # Jest，当前 8 个 spec / 89 tests
+pnpm --dir apps/api test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
+pnpm --dir apps/api eval:rag         # 端到端实验
+pnpm --dir apps/api eval:retrieval   # 检索消融
+pnpm --dir apps/api eval:ci          # 回归门禁（需基础设施）
+pnpm eval:cases:export               # 反馈用例导出
 
 # 前端
-pnpm --dir client dev              # :5173，/api 代理到 3000
-pnpm --dir client build
+pnpm dev:web                         # :5173；等价 pnpm --dir apps/web dev
+pnpm --dir apps/web build
 
 # 根目录快捷脚本
+pnpm typecheck                       # 两端 tsc
+pnpm build                           # 两端构建
 pnpm test:server
-pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 + server/client
+pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 ```
 
 ## 测试与评测
 
 | 层 | 位置 | 命令 |
 | --- | --- | --- |
-| ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
-| ② Service | `server/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir server test` |
-| ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir server test:e2e` |
+| ① 纯函数 | `apps/api/src/**/*.spec.ts` | `pnpm --dir apps/api test` |
+| ② Service | `apps/api/src/**/*.service.spec.ts`，用 fake 端口 | `pnpm --dir apps/api test` |
+| ③ API 契约 | `apps/api/test/*.e2e-spec.ts`（Supertest） | `pnpm --dir apps/api test:e2e` |
 | ④ E2E / BOT | Playwright（BOT-1/2/7/10 已通过；阶段 B 补其余） | `pnpm test:e2e:bot`（需本地基础设施） |
 | 评测门禁 | `eval:retrieval` / `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
@@ -145,7 +153,7 @@ pnpm test:e2e:bot                  # Playwright BOT；需要本地基础设施 +
 
 | 任务 | 必读 |
 | --- | --- |
-| 前端页面 / 组件 | 本页「分层与硬约束」+ `client/src/api/` |
+| 前端页面 / 组件 | 本页「分层与硬约束」+ `apps/web/src/api/` |
 | 后端接口 / 数据表 / 业务规则 | 本页 + [当前设计 spec](../../../docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) |
 | 写测试 / 改测试 | [tdd skill](../tdd/SKILL.md) |
 | 检索 / 分块 / 模型 | [EVAL.md](../../../docs/EVAL.md) |

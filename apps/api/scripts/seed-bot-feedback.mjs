@@ -5,8 +5,8 @@
  * 先删除 bot-a 名下的同标题种子会话（消息、反馈、评测用例级联删除），再重建。
  *
  * 用法：
- *   node server/scripts/seed-bot-feedback.mjs
- *   BOT_DOC_ID=... BOT_DOC_TITLE=... node server/scripts/seed-bot-feedback.mjs
+ *   node apps/api/scripts/seed-bot-feedback.mjs
+ *   BOT_DOC_ID=... BOT_DOC_TITLE=... node apps/api/scripts/seed-bot-feedback.mjs
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';

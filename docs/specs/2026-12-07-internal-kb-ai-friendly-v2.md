@@ -1,6 +1,7 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1/2/3 已提交；BOT-1/2/7/10 已通过本机真实栈（4 tests）
+- 状态：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）已提交；
+  BOT-1/2/7/10 已通过本机真实栈（4 tests）
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -26,7 +27,8 @@
 
 ## 解决方案
 
-**阶段 A（先能用，2–3 周）**：保留现有 `client/` + `server/` 结构，只改主链路接缝。
+**阶段 A（先能用，2–3 周）**：保留原 `client/` + `server/` 结构，只改主链路接缝；
+阶段 B 再迁入 `apps/web` + `apps/api`。
 
 1. **接死模块**：注册 `LibraryModule` / `ObservabilityModule` / `AiFeedbackService`，
    挂上库页、观测页和反馈入口；只接主链路需要的模块，不盲目全接。
@@ -163,11 +165,11 @@ Playwright、CI。
 
 | 层 | 接缝 | 位置 | 说明 |
 | --- | --- | --- | --- |
-| ① 纯函数 | `resolveReadableLibraries`、`libraryVisibilityFilter`、`feedbackToEvalCase`、`compareGate`、`resolveDocumentLibrary` | `server/src/**/*.spec.ts` | 先例：现有 `document-access.spec.ts`、`retrieval-metrics.spec.ts`；期望值来自手算例和 spec，不用实现重算 |
-| ② Service | `LibraryService`、`HybridRetrievalService`、`AiFeedbackService`、`FeedbackEvalService`、`ObservabilityService` | `server/src/**/*.service.spec.ts` | 用 fake `RetrievalPort` / `LibraryAccessPort` / `FeedbackRepository` / fake 队列；ES 返回固定 `ChunkHit[]`，不测原始 BM25 分数 |
-| ③ API 契约 | `/libraries`、`/documents`、`/search`、`/ai/chat`、`/ai/feedback`、`/admin/feedback`、`/admin/eval-cases`、`/admin/observability`、`/health`、`/ready`、`/openapi.json` | `server/test/*.e2e-spec.ts` | Supertest + Nest testing module；fake 端口 / 测试 JWT；覆盖 200 / 400 / 403 / 404 |
+| ① 纯函数 | `resolveReadableLibraries`、`libraryVisibilityFilter`、`feedbackToEvalCase`、`compareGate`、`resolveDocumentLibrary` | `apps/api/src/**/*.spec.ts` | 先例：现有 `document-access.spec.ts`、`retrieval-metrics.spec.ts`；期望值来自手算例和 spec，不用实现重算 |
+| ② Service | `LibraryService`、`HybridRetrievalService`、`AiFeedbackService`、`FeedbackEvalService`、`ObservabilityService` | `apps/api/src/**/*.service.spec.ts` | 用 fake `RetrievalPort` / `LibraryAccessPort` / `FeedbackRepository` / fake 队列；ES 返回固定 `ChunkHit[]`，不测原始 BM25 分数 |
+| ③ API 契约 | `/libraries`、`/documents`、`/search`、`/ai/chat`、`/ai/feedback`、`/admin/feedback`、`/admin/eval-cases`、`/admin/observability`、`/health`、`/ready`、`/openapi.json` | `apps/api/test/*.e2e-spec.ts` | Supertest + Nest testing module；fake 端口 / 测试 JWT；覆盖 200 / 400 / 403 / 404 |
 | ④ 真实页面 BOT | 阶段 A：BOT-1 / 2 / 7 / 10；阶段 B：BOT-3 / 4 / 5 / 6 / 8 / 9 | `tests/e2e/*.spec.ts` | Playwright + 本地真实栈；默认不进 PR CI，按需 / nightly 跑 |
-| 评测门禁 | 检索消融、端到端 judge、反馈用例、baseline 比较 | `server/src/ai/eval/*.spec.ts` + `eval:retrieval` / `eval:ci` | 真实模型只在这里调；单测一律 fake；阶段 B 固化 baseline |
+| 评测门禁 | 检索消融、端到端 judge、反馈用例、baseline 比较 | `apps/api/src/ai/eval/*.spec.ts` + `eval:retrieval` / `eval:ci` | 真实模型只在这里调；单测一律 fake；阶段 B 固化 baseline |
 | 构建 / 契约门禁 | workspace、typecheck、lint、test、build、OpenAPI diff、500 行检查 | 根脚本 + CI（阶段 B） | 不依赖外部服务；挡住“能编译但契约漂移 / 文件失控” |
 
 外部依赖 fake 约定：ES、embedding、rerank、LLM、MinerU、Redis、MQ 都用端口 fake；
@@ -371,6 +373,8 @@ Playwright、CI。
 - **输入**：现有 client / server、根 package.json、两端 lockfile、compose 配置
 - **验收标准**：AC-12, AC-17
 - **交接物**：`apps/web` + `apps/api` + 根 workspace + 根脚本；`tsc` 0 错误、现有测试绿、client build 通过、compose 可起；单独 PR + tag
+- **状态（2026-12-08）**：已实施并提交；`pnpm install / typecheck / test / build`
+  通过，BOT-1/2/7/10 通过；`packages/shared` 先落最小包，类型/常量在批次 5 填充。
 
 **批次 5（阶段 B）：shared / OpenAPI / CI + 五层测试（1b）**
 
@@ -417,7 +421,7 @@ Playwright、CI。
 | A | 观测 | `ObservabilityModule` 未注册；`ObservabilityPage` 无路由 | 注册模块、挂路由、权限守卫 |
 | A | 端口 | service 直接依赖具体 ES / EntityManager | 抽本次接缝端口，service 测试可 fake |
 | A | health | 没有统一健康接口 | `/health` + `/ready`，可选依赖降级 |
-| B | 仓库结构 | `client/` + `server/` 两个独立包，各自 lockfile | `apps/web` + `apps/api` + `packages/shared`，根 lockfile |
+| B | 仓库结构 | 原 `client/` + `server/` 两个独立包，各自 lockfile | 已迁入 `apps/web` + `apps/api` + `packages/shared`，根 lockfile |
 | B | 共享契约 | 前端 `types.ts` 509 行手写；无 OpenAPI | `/openapi.json` + 生成类型 + CI diff |
 | B | 分层测试 | 阶段 A 后约有 4 条 BOT + 本次接缝测试；仍无完整契约 / CI | 五层接缝；BOT-3/4/5/6/8/9；CI |
 | B | lint / CI | 后端 ESLint、前端 oxlint，无统一入口 / CI | 根 lint + GitHub Actions + 500 行 allowlist |

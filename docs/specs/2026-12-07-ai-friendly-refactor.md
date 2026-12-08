@@ -39,11 +39,11 @@
 
 ### 1.2 第一批测试接缝
 
-- `server/src/document/document-access.spec.ts`：可见性条件构造（纯函数）。
-- `server/src/ai/eval/retrieval-metrics.spec.ts`：Recall/MRR/nDCG/去重/分位数。
-- `server/src/ai/hybrid-retrieval.service.spec.ts`：用 fake ES/rerank 端口测
+- `apps/api/src/document/document-access.spec.ts`：可见性条件构造（纯函数）。
+- `apps/api/src/ai/eval/retrieval-metrics.spec.ts`：Recall/MRR/nDCG/去重/分位数。
+- `apps/api/src/ai/hybrid-retrieval.service.spec.ts`：用 fake ES/rerank 端口测
   双路召回、RRF、文档去重、阈值；不连真实 ES。
-- 跑通 `pnpm --dir server test`，让 `server/src` 下第一次有真实 `.spec.ts`。
+- 跑通 `pnpm --dir apps/api test`，让 `apps/api/src` 下第一次有真实 `.spec.ts`。
 
 ### 1.3 契约与迁移
 
@@ -54,7 +54,7 @@
 
 ### 1.4 网关客户端
 
-- 在 `server/src/ai/tools/` 下加 `gateway-tool.client.ts`：
+- 在 `apps/api/src/ai/tools/` 下加 `gateway-tool.client.ts`：
   - 用 MCP Streamable HTTP 连 stage `/mcp`，Bearer `MGW_API_KEY`；
   - `initialize` → `tools/list` → `tools/call`；
   - 支持超时、错误归一化、`trace_id`。
@@ -66,7 +66,7 @@
 
 ### 2.1 先看 stash，再优化
 
-- `git stash show -p stash@{0} -- server/src/ai server/src/pipeline server/src/document`
+- `git stash show -p stash@{0} -- apps/api/src/ai apps/api/src/pipeline apps/api/src/document`
   看已有优化；**挑可复用的，不整包 pop**。
 - 每次只改一个变量：分块策略 / RRF k / topK / rerank 阈值 / query rewrite；
   跑 `eval:retrieval`，记录 `docs/EVAL.md`。
@@ -93,9 +93,9 @@
 
 ## 验收
 
-- `pnpm --dir server test` 有真实 spec 且通过。
-- `pnpm --dir server eval:retrieval` / `eval:ci` 可复现 baseline。
-- `pnpm --dir client build` 通过。
+- `pnpm --dir apps/api test` 有真实 spec 且通过。
+- `pnpm --dir apps/api eval:retrieval` / `eval:ci` 可复现 baseline。
+- `pnpm --dir apps/web build` 通过。
 - 用 stage Key 真实调通 `/mcp` 的 `tools/list` + 一个只读工具。
 - KB Agent 在 `AGENT_TOOL_MODE=gateway` 下可用网关工具，网关挂了能回 `local` + `degraded`。
 - README / EVAL / 面试文档 / 视频齐全。

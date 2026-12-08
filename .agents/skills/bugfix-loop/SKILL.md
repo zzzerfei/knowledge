@@ -33,9 +33,9 @@ description: knowledge-hub 的 bug 修复闭环 —— 先复现、再定位根�
 本项目的本地栈：
 
 ```bash
-cd server && docker compose up -d
-pnpm --dir server start:dev
-pnpm --dir client dev
+cd apps/api && docker compose up -d
+pnpm --dir apps/api start:dev
+pnpm --dir apps/web dev
 ```
 
 选好后告知用户，不等回复。
@@ -62,9 +62,9 @@ pnpm --dir client dev
 3. 跑：
 
 ```bash
-pnpm --dir server test
+pnpm --dir apps/api test
 npx tsc --noEmit -p server/tsconfig.json
-pnpm --dir client build
+pnpm --dir apps/web build
 ```
 
 ## 阶段 6：用同一手段复验

@@ -52,15 +52,15 @@ description: knowledge-hub 的小功能精简闭环 —— 用户确认一张理
 5. 跑：
 
 ```bash
-pnpm --dir server test
+pnpm --dir apps/api test
 npx tsc --noEmit -p server/tsconfig.json
-pnpm --dir client build
+pnpm --dir apps/web build
 ```
 
 ## 阶段 3：自验
 
-- 起本地栈：`cd server && docker compose up -d`、`pnpm --dir server start:dev`、
-  `pnpm --dir client dev`。
+- 起本地栈：`cd apps/api && docker compose up -d`、`pnpm --dir apps/api start:dev`、
+  `pnpm --dir apps/web dev`。
 - 按验收标准逐条操作 / 调接口，留证据（截图、响应、日志）。
 - 纯后端功能用 `curl` 即可；涉及 UI 用浏览器走一遍。
 - 发现问题回阶段 2 修，直到通过。

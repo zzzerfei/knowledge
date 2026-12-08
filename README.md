@@ -99,7 +99,7 @@ stateDiagram-v2
 
 ```text
 knowledge-hub/
-├── server/                    # NestJS 服务端
+├── apps/api/                    # NestJS 服务端
 │   ├── src/
 │   │   ├── auth/              # JWT、角色/权限守卫
 │   │   ├── user/              # 用户、角色、权限
@@ -116,7 +116,7 @@ knowledge-hub/
 │   ├── init-scripts/          # PostgreSQL / MongoDB 初始化
 │   ├── elasticsearch/         # 带 IK 分词的 ES 镜像
 │   └── docker-compose.yml     # 本地基础设施
-└── client/                    # React 管理台
+└── apps/web/                    # React 管理台
     └── src/
         ├── api/               # 请求封装与 token 刷新
         ├── layouts/
@@ -200,22 +200,22 @@ pnpm dev
 | `LANGFUSE_*`                                                          | 否       | 链路追踪与评测上报          | 只打本地日志                                         |
 | `MAIL_*`                                                              | 否       | 注册验证邮件                | 需开启邮箱验证时才会用到                             |
 
-完整变量见 [server/.env.example](server/.env.example)。
+完整变量见 [apps/api/.env.example](apps/api/.env.example)。
 
 ## 核心代码索引
 
 | 主题           | 位置                                                                         | 说明                                    |
 | -------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| 文档状态与流转 | [document-status.ts](server/src/document/document-status.ts)                 | 状态定义、可发布 / 可编辑 / 可归档规则  |
-| 审核流程       | [document-review.service.ts](server/src/document/document-review.service.ts) | 提交审核、通过、驳回、索引清理          |
-| 可见性规则     | [document-access.ts](server/src/document/document-access.ts)                 | 公开 ∪ 团队 ∪ 本人；ES / Neo4j 过滤条件 |
-| MQ 拓扑        | [mq.constants.ts](server/src/mq/mq.constants.ts)                             | 3 个交换机、队列与路由键                |
-| 发布管线消费者 | [document-pipeline.consumer.ts](server/src/mq/document-pipeline.consumer.ts) | RAG / Search / KG 三路消费              |
-| 向量索引       | [vector-index.service.ts](server/src/pipeline/vector-index.service.ts)       | `kh_chunk` 建索引、写入、kNN            |
-| 混合检索       | [hybrid-retrieval.service.ts](server/src/ai/hybrid-retrieval.service.ts)     | 双路召回、RRF、rerank                   |
-| Agentic RAG    | [ai-stream.service.ts](server/src/ai/ai-stream.service.ts)                   | 工具定义、Agent 循环、流式输出          |
-| 鉴权守卫       | [auth/](server/src/auth/)                                                    | JWT → 角色 → 权限码                     |
-| 前端请求层     | [client.ts](client/src/api/client.ts)                                        | baseURL、token 刷新、错误处理           |
+| 文档状态与流转 | [document-status.ts](apps/api/src/document/document-status.ts)                 | 状态定义、可发布 / 可编辑 / 可归档规则  |
+| 审核流程       | [document-review.service.ts](apps/api/src/document/document-review.service.ts) | 提交审核、通过、驳回、索引清理          |
+| 可见性规则     | [document-access.ts](apps/api/src/document/document-access.ts)                 | 公开 ∪ 团队 ∪ 本人；ES / Neo4j 过滤条件 |
+| MQ 拓扑        | [mq.constants.ts](apps/api/src/mq/mq.constants.ts)                             | 3 个交换机、队列与路由键                |
+| 发布管线消费者 | [document-pipeline.consumer.ts](apps/api/src/mq/document-pipeline.consumer.ts) | RAG / Search / KG 三路消费              |
+| 向量索引       | [vector-index.service.ts](apps/api/src/pipeline/vector-index.service.ts)       | `kh_chunk` 建索引、写入、kNN            |
+| 混合检索       | [hybrid-retrieval.service.ts](apps/api/src/ai/hybrid-retrieval.service.ts)     | 双路召回、RRF、rerank                   |
+| Agentic RAG    | [ai-stream.service.ts](apps/api/src/ai/ai-stream.service.ts)                   | 工具定义、Agent 循环、流式输出          |
+| 鉴权守卫       | [auth/](apps/api/src/auth/)                                                    | JWT → 角色 → 权限码                     |
+| 前端请求层     | [client.ts](apps/web/src/api/client.ts)                                        | baseURL、token 刷新、错误处理           |
 
 ## 已知限制
 
@@ -234,9 +234,9 @@ pnpm dev
 
 ## 安全说明
 
-- `server/docker-compose.yml` 是本地开发配置，包含管理界面和弱口令，**不要直接用于公网部署**
+- `apps/api/docker-compose.yml` 是本地开发配置，包含管理界面和弱口令，**不要直接用于公网部署**
 - 公网演示前请修改预置账号密码、更换 `JWT_SECRET`，并关闭 PostgreSQL、MongoDB、Redis、RabbitMQ、Elasticsearch、Neo4j 的宿主机端口映射
-- `server/test-files/` 为本地测试数据，已被 `.gitignore` 排除，不会进入仓库
+- `apps/api/test-files/` 为本地测试数据，已被 `.gitignore` 排除，不会进入仓库
 - `.env` 已被 `.gitignore` 忽略，请勿提交任何真实密钥
 
 ## 说明

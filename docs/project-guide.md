@@ -13,9 +13,9 @@
 面向团队内部的知识库：文档上传/解析/审核发布 → 分块/向量化/ES 索引/Neo4j 图谱 →
 混合检索 + 精排 → Agentic RAG 引用问答 → 反馈 → 评测与可观测。
 
-当前阶段：阶段 A 批次 1/2/3 已提交（稳定性 + 主链路）；
-BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；阶段 B
-（monorepo / OpenAPI / CI / 索引 alias / MQ / migration）后置。
+当前阶段：阶段 A 批次 1/2/3 已提交（稳定性 + 主链路）；阶段 B 批次 4（monorepo 1a）
+已实施、待提交；BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；后续
+OpenAPI / CI / 索引 alias / MQ / migration 后置。
 
 ## 技术栈
 
@@ -35,19 +35,19 @@ BOT-1/2/7/10 已通过本机真实栈（`pnpm test:e2e:bot`，4 tests）；阶�
 ## 目录
 
 ```text
-client/src/
+apps/web/src/
   pages/        # 13 个业务页 + admin/6 个管理页
   components/   # ForceGraph、FileTypeIcon、BrandLogo 等
   api/          # 所有请求集中在这里
-server/src/
+apps/api/src/
   auth/ user/ team/          # JWT + 角色 + 权限码
   document/                  # 文档 CRUD / 审核 / 解析
   pipeline/                  # 分块、embedding、ES 索引、图谱抽取
   ai/                        # 混合检索、Agentic RAG、记忆、评测
   search/ mq/ graph/ storage/ redis/ observability/
-server/scripts/              # seed 文档、语料、reindex
-server/init-scripts/         # PostgreSQL 建表与预置数据
-server/docker-compose.yml    # 本地基础设施
+apps/api/scripts/              # seed 文档、语料、reindex
+apps/api/init-scripts/         # PostgreSQL 建表与预置数据
+apps/api/docker-compose.yml    # 本地基础设施
 ```
 
 ## 设计文档
@@ -60,30 +60,33 @@ server/docker-compose.yml    # 本地基础设施
 ## 命令
 
 ```bash
+# 根目录：安装 workspace 依赖
+pnpm install
+
 # 基础设施（Postgres/Mongo/Redis/RabbitMQ/ES/RustFS/Neo4j）
-cd server && cp .env.example .env && docker compose up -d
+cd apps/api && cp .env.example .env && docker compose up -d
+# 或从根目录：pnpm infra:up / pnpm infra:down
 
 # 后端
-pnpm --dir server install
-pnpm --dir server start:dev        # :3000
-pnpm --dir server test             # Jest，rootDir=src；当前 8 个 .spec.ts / 89 tests
-pnpm --dir server test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
-pnpm --dir server eval:rag         # 端到端实验
-pnpm --dir server eval:retrieval   # 检索消融
-pnpm --dir server eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
-pnpm --dir server eval:cases:export # 反馈用例导出为版本化 JSON
+pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
+pnpm --dir apps/api test             # Jest，rootDir=src；当前 8 个 .spec.ts / 89 tests
+pnpm --dir apps/api test:e2e         # 当前 5 suites / 33 tests（含阶段 A API 契约）
+pnpm --dir apps/api eval:rag         # 端到端实验
+pnpm --dir apps/api eval:retrieval   # 检索消融
+pnpm --dir apps/api eval:ci          # 回归门禁（需真实 Postgres / ES / 模型 Key）
+pnpm eval:cases:export               # 反馈用例导出为版本化 JSON
 
 # 前端
-pnpm --dir client install
-pnpm --dir client dev              # :5173，/api 代理到 3000
-pnpm --dir client build
+pnpm dev:web                         # :5173；等价 pnpm --dir apps/web dev
+pnpm --dir apps/web build
 
 # 根目录快捷脚本
+pnpm typecheck                       # 两端 tsc
+pnpm build                           # 两端构建
 pnpm test:server
-pnpm test:e2e:bot              # Playwright BOT；需要本地基础设施 + server/client
+pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施 + apps/api + apps/web
 pnpm eval:retrieval
 pnpm eval:ci
-pnpm eval:cases:export         # 反馈用例导出
 ```
 
 ## 分层
@@ -96,7 +99,7 @@ pnpm eval:cases:export         # 反馈用例导出
 - DTO 用 class-validator；新接口优先补 Swagger 注解。
 - 表结构变更走 TypeORM migration，不依赖 `synchronize`。
 
-**前端**：页面 / 组件 / `client/src/api/` 请求层。请求集中在 `client/src/api/`，不要在页面里散落 fetch。
+**前端**：页面 / 组件 / `apps/web/src/api/` 请求层。请求集中在 `apps/web/src/api/`，不要在页面里散落 fetch。
 
 ## 数据与管线
 
@@ -114,8 +117,8 @@ pnpm eval:cases:export         # 反馈用例导出
 
 ## 测试现状与目标
 
-现状：`server/src` 下有 8 个 `.spec.ts`（89 个测试通过），覆盖库可见性、LibraryService、
-反馈映射/服务、健康检查、检索指标和 `document-access`；`server/test` 有 5 个 e2e（33 个测试，
+现状：`apps/api/src` 下有 8 个 `.spec.ts`（89 个测试通过），覆盖库可见性、LibraryService、
+反馈映射/服务、健康检查、检索指标和 `document-access`；`apps/api/test` 有 5 个 e2e（33 个测试，
 含阶段 A 库 / 反馈 / 健康 / 观测契约）；前端没有组件测试，client 构建通过。
 `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本已接入并通过类型检查；真实运行需要
 基础设施和模型 Key。
@@ -143,8 +146,9 @@ pnpm eval:cases:export         # 反馈用例导出
 - MinerU 外部依赖；未配置 Token 时 PDF/Office 不可用。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
-- 阶段 A 批次 1/2/3 已提交：`tsc` 0、89 单测、33 e2e、client 构建通过；
-  BOT-1/2/7/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis 正常、Neo4j degraded。
+- 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 已提交：`tsc` 0、89 单测、33 e2e、
+  client 构建通过；BOT-1/2/7/10 已通过本机真实栈；`/ready` 实测 PG / ES / Redis
+  正常、Neo4j degraded。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - baseline 仍是旧 git SHA 的结果；阶段 B 需要重跑并更新 [EVAL.md](EVAL.md)。

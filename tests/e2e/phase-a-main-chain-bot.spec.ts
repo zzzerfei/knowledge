@@ -186,7 +186,7 @@ test.describe('阶段 A BOT：主链路', () => {
 
       // 10：导出到临时文件，验证反馈用例进入版本化数据
       const output = path.join(os.tmpdir(), `kh-bot10-eval-${stamp}.json`);
-      execFileSync('pnpm', ['--dir', 'server', 'eval:cases:export'], {
+      execFileSync('pnpm', ['--dir', 'apps/api', 'eval:cases:export'], {
         cwd: process.cwd(),
         env: { ...process.env, EVAL_FEEDBACK_CASES_OUT: output },
         encoding: 'utf8',

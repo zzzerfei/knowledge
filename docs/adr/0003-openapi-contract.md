@@ -6,14 +6,14 @@
 
 ## 背景
 
-前端 `client/src/types.ts` 是手写类型；后端接口一改，类型不会报错，页面到运行时才炸。
+前端 `apps/web/src/types.ts` 是手写类型；后端接口一改，类型不会报错，页面到运行时才炸。
 这是 AI 改代码最容易踩的坑：它能编译、能过 lint，但契约已经漂移。
 
 ## 决策
 
 - DTO 继续用 class-validator；在 DTO / controller 上补 `@nestjs/swagger` 注解。
 - 暴露 `GET /openapi.json`（OpenAPI 3.x，以 SwaggerModule 实际输出为准）和 `/docs` 交互式控制台。
-- 用 `openapi-typescript` 生成 `client/src/api-types.ts`；`client/src/api/` 基于生成类型。
+- 用 `openapi-typescript` 生成 `apps/web/src/api-types.ts`；`apps/web/src/api/` 基于生成类型。
 - CI 检查：重新生成后与仓库内文件无 diff。
 - MCP 工具参数用 Zod / JSON Schema 描述，但业务逻辑复用同一 service，不在 MCP 层重写检索。
 

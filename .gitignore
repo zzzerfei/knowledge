@@ -9,18 +9,18 @@
 node_modules/
 dist/
 coverage/
-server/volumes/
+apps/api/volumes/
 
 # local env and secrets
-server/.env
-client/.env
+apps/api/.env
+apps/web/.env
 
 # local test data (contains PII / third-party material, never publish)
-server/test-files/
-server/tmp.md
+apps/api/test-files/
+apps/api/tmp.md
 
 # local-only compose overrides (host ports, dev credentials)
-server/docker-compose.override.yml
+apps/api/docker-compose.override.yml
 
 # CanvasAgents local canvas state (not source)
 .canvasagents/

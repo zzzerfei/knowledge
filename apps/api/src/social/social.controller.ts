@@ -16,7 +16,7 @@ import type { AuthUser } from '../auth/auth-user.interface';
 
 /**
  * 文档互动接口：点赞 / 收藏 / 评论 / 我的收藏
- * 路径与前端 client/src/api/index.ts 对齐
+ * 路径与前端 apps/web/src/api/index.ts 对齐
  */
 @Controller()
 export class SocialController {

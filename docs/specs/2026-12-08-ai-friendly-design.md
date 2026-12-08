@@ -131,7 +131,7 @@ HTTP 类型；repository 不把数据库行直接丢给 controller。
 
 - DTO 使用 class-validator；Swagger 注解补在 DTO / controller。
 - `GET /openapi.json` 返回 OpenAPI 3.x（以 SwaggerModule 实际输出为准）；`/docs` 提供交互式控制台。
-- `openapi-typescript` 生成 `client/src/api-types.ts`；`client/src/api/` 基于生成类型。
+- `openapi-typescript` 生成 `apps/web/src/api-types.ts`；`apps/web/src/api/` 基于生成类型。
 - CI 检查：重新生成后与仓库内文件无 diff。
 - MCP 工具参数用 Zod / JSON Schema 描述，但业务逻辑复用同一 service；不在 MCP 层重写检索。
 
@@ -231,7 +231,7 @@ HTTP 类型；repository 不把数据库行直接丢给 controller。
 
 Baseline 必须记录：git SHA、数据集版本、语料规模、模型版本、检索参数、answerTopK。
 
-当前 baseline（`server/eval-baseline*.json`，gitSha `47a5d02`）：
+当前 baseline（`apps/api/eval-baseline*.json`，gitSha `47a5d02`）：
 
 | 数据集 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P95 |
 | --- | --- | --- | --- | --- | --- | --- |

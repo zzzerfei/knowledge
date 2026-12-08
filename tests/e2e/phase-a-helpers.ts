@@ -332,7 +332,7 @@ export async function uiLogin(page: Page, username: string): Promise<void> {
 export function seedBOTFeedback(docId: string): FeedbackSeed {
   const stdout = execFileSync(
     process.execPath,
-    ['server/scripts/seed-bot-feedback.mjs'],
+    ['apps/api/scripts/seed-bot-feedback.mjs'],
     {
       cwd: process.cwd(),
       env: {
@@ -350,7 +350,7 @@ export function seedBOTFeedback(docId: string): FeedbackSeed {
 export function seedBOTChat(docId: string, docTitle: string): ChatSeed {
   const stdout = execFileSync(
     process.execPath,
-    ['server/scripts/seed-bot-chat.mjs'],
+    ['apps/api/scripts/seed-bot-chat.mjs'],
     {
       cwd: process.cwd(),
       env: {

@@ -1,18 +1,28 @@
 {
   "name": "knowledge-hub",
   "private": true,
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev:server": "pnpm --dir server start:dev",
-    "dev:client": "pnpm --dir client dev",
-    "test:server": "pnpm --dir server test",
-    "test:e2e": "pnpm --dir server test:e2e",
+    "dev": "pnpm --parallel --filter knowledge-hub-server --filter knowledge-hub-client dev",
+    "dev:api": "pnpm --dir apps/api start:dev",
+    "dev:web": "pnpm --dir apps/web dev",
+    "dev:server": "pnpm --dir apps/api start:dev",
+    "dev:client": "pnpm --dir apps/web dev",
+    "infra:up": "cd apps/api && docker compose up -d",
+    "infra:down": "cd apps/api && docker compose down",
+    "build": "pnpm --filter knowledge-hub-server build && pnpm --filter knowledge-hub-client build",
+    "build:client": "pnpm --dir apps/web build",
+    "typecheck": "pnpm --filter knowledge-hub-server typecheck && pnpm --filter knowledge-hub-client typecheck",
+    "lint": "pnpm --filter knowledge-hub-server lint && pnpm --filter knowledge-hub-client lint",
+    "lint:server": "pnpm --dir apps/api lint",
+    "test": "pnpm --filter knowledge-hub-server test",
+    "test:server": "pnpm --dir apps/api test",
+    "test:e2e": "pnpm --dir apps/api test:e2e",
     "test:e2e:bot": "playwright test",
-    "eval:retrieval": "pnpm --dir server eval:retrieval",
-    "eval:rag": "pnpm --dir server eval:rag",
-    "eval:ci": "pnpm --dir server eval:ci",
-    "eval:cases:export": "pnpm --dir server eval:cases:export",
-    "build:client": "pnpm --dir client build",
-    "lint:server": "pnpm --dir server lint"
+    "eval:retrieval": "pnpm --dir apps/api eval:retrieval",
+    "eval:rag": "pnpm --dir apps/api eval:rag",
+    "eval:ci": "pnpm --dir apps/api eval:ci",
+    "eval:cases:export": "pnpm --dir apps/api eval:cases:export"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"

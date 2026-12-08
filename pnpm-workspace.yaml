@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# 这些依赖的 postinstall 需要执行（pnpm 10+ 默认拦截）
+allowBuilds:
+  '@parcel/watcher': true
+  better-sqlite3: true
+  core-js: true
+  protobufjs: true
+  tesseract.js: true

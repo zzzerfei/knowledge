@@ -8,7 +8,7 @@
 
 仓库里已经有检索消融、端到端 judge、baseline 和 gate 代码，但：
 
-- `server/package.json` 没有 `eval:retrieval` / `eval:ci` 脚本。
+- `apps/api/package.json` 没有 `eval:retrieval` / `eval:ci` 脚本。
 - `run-eval-ci.ts` 引用了不存在的 `AGENT_EVALUATOR_FNS`。
 - 文档里写的评测命令跑不了，baseline 停留在旧 git SHA。
 

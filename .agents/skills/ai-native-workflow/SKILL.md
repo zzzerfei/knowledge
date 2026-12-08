@@ -74,18 +74,18 @@ npx tsc --noEmit -p server/tsconfig.json
 6. 每轮跑单文件测试；切片做完跑全量：
 
 ```bash
-pnpm --dir server test
+pnpm --dir apps/api test
 npx tsc --noEmit -p server/tsconfig.json
-pnpm --dir client build
+pnpm --dir apps/web build
 ```
 
 ## 阶段 4：测试与评测
 
 | 改动 | 必须跑 |
 | --- | --- |
-| 纯函数 / service | `pnpm --dir server test` |
+| 纯函数 / service | `pnpm --dir apps/api test` |
 | API / DTO / 契约 | Supertest 契约测试 + `tsc` |
-| 前端页面 | `pnpm --dir client build` + 本地浏览器走查 |
+| 前端页面 | `pnpm --dir apps/web build` + 本地浏览器走查 |
 | 检索 / 分块 / 模型 | `eval:retrieval` + `eval:ci` |
 | 评测 / 门禁 | `docs/EVAL.md` 更新 baseline 与失败样例 |
 
@@ -95,8 +95,8 @@ pnpm --dir client build
 
 ## 阶段 5：本地演示与验证
 
-- 起真实栈：`cd server && docker compose up -d`、`pnpm --dir server start:dev`、
-  `pnpm --dir client dev`。
+- 起真实栈：`cd apps/api && docker compose up -d`、`pnpm --dir apps/api start:dev`、
+  `pnpm --dir apps/web dev`。
 - 按 spec 的验收标准走一遍，留证据：接口响应、页面截图、trace、评测表。
 - 涉及检索 / 分块 / 模型：给 before / after 指标，不只说“感觉好了”。
 - 没有部署环境，**不要编造 stage / production 验证**；本地验证就写本地验证。
@@ -127,7 +127,7 @@ pnpm --dir client build
 | --- | --- |
 | Workers/Hono/D1 | NestJS + TypeORM + ES/Neo4j/RabbitMQ |
 | Storybook + play() | Jest + Supertest + Playwright（Phase 2） |
-| `pnpm test:all` | `pnpm --dir server test` + `tsc` + `client build` + `eval:ci` |
+| `pnpm test:all` | `pnpm --dir apps/api test` + `tsc` + `client build` + `eval:ci` |
 | stage/production + wrangler | 暂无部署；本地验证，RUNBOOK 记录未来流程 |
 | Engineer sub-agent | 当前会话直接做；大改动可拆多轮 |
 | 强制 worktree | 当前在 `feature/ai-friendly-refactor` 上增量改 |

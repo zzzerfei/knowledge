@@ -53,36 +53,29 @@ docker compose ps
 ### 2.3 启动服务端
 
 ```bash
-pnpm --dir server install
-pnpm --dir server start:dev
+# 在仓库根目录安装 workspace 依赖
+pnpm install
+pnpm dev:api
 ```
 
-监听 `http://localhost:3000`。
-
-当前健康检查（临时）：
+监听 `http://localhost:3000`。健康检查：
 
 ```bash
-curl http://localhost:3000/
-```
-
-当前健康检查（存活探针）：
-
-```bash
-curl http://localhost:3000/health
+curl http://localhost:3000/health   # 存活
+curl http://localhost:3000/ready    # 关键依赖；Neo4j / RabbitMQ 只降级
 ```
 
 ### 2.4 启动前端
 
 ```bash
-pnpm --dir client install
-pnpm --dir client dev
+pnpm dev:web
 ```
 
 浏览器打开 `http://localhost:5173`；`/api` 代理到 `3000`。
 
 ### 2.5 预置账号
 
-`server/init-scripts/postgresql/init.sql`：
+`apps/api/init-scripts/postgresql/init.sql`：
 
 | 账号 | 密码 | 角色 |
 | --- | --- | --- |
@@ -104,15 +97,15 @@ docker compose down -v       # 危险：删除所有卷和本地数据
 
 ### 4.1 当前
 
-- `synchronize: false`；表结构由 `server/init-scripts/` 初始化。
+- `synchronize: false`；表结构由 `apps/api/init-scripts/` 初始化。
 - 新增字段 / 表必须先写 SQL 或 migration，不能依赖 `synchronize`。
 
 ### 4.2 Phase 2 接入后
 
 ```bash
-pnpm --dir server migration:run
-pnpm --dir server migration:revert
-pnpm --dir server migration:show
+pnpm --dir apps/api migration:run
+pnpm --dir apps/api migration:revert
+pnpm --dir apps/api migration:show
 ```
 
 规则：
@@ -140,9 +133,9 @@ pnpm exec ts-node -O '{"module":"commonjs","moduleResolution":"node"}' \
 
 ```bash
 # 设计目标，脚本 Phase 2 接入
-pnpm --dir server reindex --target=rag --version=v2
-pnpm --dir server reindex:switch --version=v2
-pnpm --dir server reindex:rollback --version=v1
+pnpm --dir apps/api reindex --target=rag --version=v2
+pnpm --dir apps/api reindex:switch --version=v2
+pnpm --dir apps/api reindex:rollback --version=v1
 ```
 
 流程：
@@ -170,7 +163,7 @@ pnpm --dir server reindex:rollback --version=v1
 - 重放：
 
 ```bash
-pnpm --dir server dlq:replay --queue=rag.reindex.queue
+pnpm --dir apps/api dlq:replay --queue=rag.reindex.queue
 ```
 
 - 幂等键：`messageId` / `documentId + revision + pipeline`。
@@ -180,16 +173,16 @@ pnpm --dir server dlq:replay --queue=rag.reindex.queue
 ### 7.1 当前
 
 ```bash
-pnpm --dir server eval:rag
+pnpm --dir apps/api eval:rag
 ```
 
 ### 7.2 已接入命令
 
 ```bash
-pnpm --dir server eval:retrieval
-pnpm --dir server eval:ci
-pnpm --dir server eval:ci -- --suite=all
-pnpm --dir server eval:ci -- --update   # 确认口径后更新 baseline
+pnpm --dir apps/api eval:retrieval
+pnpm --dir apps/api eval:ci
+pnpm --dir apps/api eval:ci -- --suite=all
+pnpm --dir apps/api eval:ci -- --update   # 确认口径后更新 baseline
 ```
 
 评测需要真实 Postgres / ES / 模型 Key；不要放进普通 CI。详见 [EVAL.md](EVAL.md)。
@@ -198,7 +191,7 @@ pnpm --dir server eval:ci -- --update   # 确认口径后更新 baseline
 
 - Langfuse：配置 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL`；
   不配则只打本地日志。
-- 服务端日志：`pnpm --dir server start:dev` 前台输出。
+- 服务端日志：`pnpm --dir apps/api start:dev` 前台输出。
 - 基础设施日志：
 
 ```bash
@@ -235,7 +228,7 @@ git revert <sha>
 
 ### 10.2 数据库
 
-- Phase 2 后：`pnpm --dir server migration:revert`。
+- Phase 2 后：`pnpm --dir apps/api migration:revert`。
 - 回滚前备份；expand → migrate → contract，避免一次性破坏性变更。
 
 ### 10.3 索引

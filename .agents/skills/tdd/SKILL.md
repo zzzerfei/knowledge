@@ -28,9 +28,9 @@ spec 里已经确认过的，不要重新问。
 
 | 层 | 位置 | 跑法 |
 | --- | --- | --- |
-| ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir server test` |
-| ② Service | `server/src/**/*.service.spec.ts`，fake 端口 | `pnpm --dir server test` |
-| ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest + Nest 应用） | `pnpm --dir server test:e2e` |
+| ① 纯函数 | `server/src/**/*.spec.ts` | `pnpm --dir apps/api test` |
+| ② Service | `server/src/**/*.service.spec.ts`，fake 端口 | `pnpm --dir apps/api test` |
+| ③ API 契约 | `server/test/*.e2e-spec.ts`（Supertest + Nest 应用） | `pnpm --dir apps/api test:e2e` |
 | ④ E2E | `tests/e2e/*.spec.ts`（Playwright，Phase 2） | `pnpm test:e2e`（待接） |
 | 评测门禁 | `server/src/ai/eval/*.spec.ts` + `eval:ci` | 见 [EVAL.md](../../../docs/EVAL.md) |
 
@@ -46,22 +46,22 @@ spec 里已经确认过的，不要重新问。
 
 ```bash
 # 全量 Jest（rootDir=src，当前 2 个 spec / 44 tests）
-pnpm --dir server test
+pnpm --dir apps/api test
 
 # 单文件（内循环用）
-pnpm --dir server exec jest src/ai/eval/retrieval-metrics.spec.ts
+pnpm --dir apps/api exec jest src/ai/eval/retrieval-metrics.spec.ts
 
 # API 契约（Phase 2）
-pnpm --dir server test:e2e
+pnpm --dir apps/api test:e2e
 
 # 类型检查 / 前端构建
 npx tsc --noEmit -p server/tsconfig.json
-pnpm --dir client build
+pnpm --dir apps/web build
 
 # 评测（需要基础设施 / 模型 Key；eval:retrieval / eval:ci 已接入）
-pnpm --dir server eval:rag
-pnpm --dir server eval:retrieval
-pnpm --dir server eval:ci
+pnpm --dir apps/api eval:rag
+pnpm --dir apps/api eval:retrieval
+pnpm --dir apps/api eval:ci
 ```
 
 ## 反模式

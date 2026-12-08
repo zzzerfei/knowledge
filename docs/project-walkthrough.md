@@ -46,13 +46,13 @@
 
 ```
 knowledge-hub/
-├── client/src/
+├── apps/web/src/
 │   ├── pages/                 # 13 个业务页 + admin/6 个管理页
 │   ├── components/            # ForceGraph、FileTypeIcon、BrandLogo 等
 │   ├── layouts/AppLayout.tsx  # 顶部导航 + 侧边栏 + 内容区
 │   ├── api.ts                 # 所有请求集中在这里
 │   └── main.tsx               # AntD 主题 token（全局视觉唯一入口）
-└── server/
+└── apps/api/
 ├── src/
 │   ├── auth/                  # JWT、守卫、登录注册
 │   ├── user/ team/            # RBAC 与团队
@@ -300,7 +300,7 @@ flowchart LR
 
 **为什么这样做**：管理员需要的是「业务运行是否正常」（L2），不是 CPU 曲线；系统级指标（L1）应交给 Prometheus/Grafana，AI 质量（L3）交给 Langfuse。自建看板解决的是最容易被追问的三个问题：哪篇文档没进索引、哪个阶段失败、今天模型花了多少 token。
 
-### 5.17 前端（client/）
+### 5.17 前端（apps/web/）
 
 - `AppLayout`：顶部导航 + 二级侧边栏 + 内容区。路由按权限动态生成，无权限的菜单不渲染。
 - 13 个业务页 + 6 个管理页，接口集中在 `api.ts`。
@@ -337,7 +337,7 @@ flowchart LR
 - 数据集：22 条 query —— 可答 18 条（9 条同义改写、9 条精确标识符）+ 不可答 4 条（语料里确实没有答案）。
 - 语料：23 篇文档，含 12 篇同域干扰文档（会议室、办公用品、供应商、印章等）。
 - 指标：Recall@5、MRR@10、nDCG@10（文档级）、不可答题的干扰 Top1 率、P50/P95 延迟。
-- 命令：`pnpm eval:retrieval`；门禁 `pnpm eval:ci`（源码 `server/src/ai/eval/`）。
+- 命令：`pnpm eval:retrieval`；门禁 `pnpm eval:ci`（源码 `apps/api/src/ai/eval/`）。
 
 实测结果：
 
@@ -372,7 +372,7 @@ flowchart LR
 
 回归门禁（`pnpm eval:ci`）：
 
-- 输出 `server/eval-baseline.json`，记录 git sha、数据集版本、检索参数、模型名、语料规模；没有这些上下文，指标不可比。
+- 输出 `apps/api/eval-baseline.json`，记录 git sha、数据集版本、检索参数、模型名、语料规模；没有这些上下文，指标不可比。
 - 只盯生产链路的 `hybrid-rerank`：Recall/MRR/nDCG 掉超 0.02、干扰 Top1 率涨超 0.05、P95 涨超 50% → `exit 1`。
 - P95 用 50% 而不是 30%：n=22 时 P95 只由最差 2 个样本决定，一次冷启动就能翻倍，阈值太紧会变成红灯噪音。
 - 数据集版本变化时只报告不比较，避免「换了题还拿旧分数对比」。
@@ -417,7 +417,7 @@ flowchart LR
 
 23 篇制度语料下 Recall@5 会饱和，指标看不出优劣。为了验证「语料变大后结论是否还成立」，加了一套技术笔记语料：
 
-- 语料：`server/scripts/corpus/` 下 77 篇自写笔记（LLM 六模块 54 篇、Vue 3 15 篇、Agent 工程 8 篇），导入后总量 100 篇、258 个块、1512 个图谱节点。
+- 语料：`apps/api/scripts/corpus/` 下 77 篇自写笔记（LLM 六模块 54 篇、Vue 3 15 篇、Agent 工程 8 篇），导入后总量 100 篇、258 个块、1512 个图谱节点。
 - 导入：`pnpm seed:corpus`，读 front-matter → 草稿 → 提交审核 → 审核发布，幂等跳过同名文档。
 - 题库：`retrieval-dataset-tech.ts`，26 条（可答 20 / 不可答 6）。口语化题刻意不出现文档原词，例如「先粗筛一批结果再精排一遍，精排那一步的模型怎么挑」对应《Rerank 模型与两阶段排序》。
 - 隔离：`EVAL_DATASET=tech`，baseline 单独存 `eval-baseline-tech.json`。两套语料混跑会让同域干扰失效，指标变好但没有意义。
@@ -459,16 +459,16 @@ flowchart LR
 docker compose up -d          # PG / Mongo / Redis / RabbitMQ / ES / Neo4j / RustFS
 
 # 2. 建表与预置数据
-psql -h localhost -U user -d knowledge_hub -f server/init-scripts/postgresql/init.sql
+psql -h localhost -U user -d knowledge_hub -f apps/api/init-scripts/postgresql/init.sql
 
 # 3. 后端
-cd server && pnpm install && pnpm start:dev     # http://localhost:3000
+cd apps/api && pnpm install && pnpm start:dev     # http://localhost:3000
 
 # 4. 前端
-cd client && pnpm install && pnpm dev           # http://localhost:5173
+cd apps/web && pnpm install && pnpm dev           # http://localhost:5173
 
 # 5. 演示数据（23 篇，含审核流转）
-cd server && node scripts/seed-documents.mjs
+cd apps/api && node scripts/seed-documents.mjs
 
 # 6. 重建索引（换模型或数据异常时）
 ./node_modules/.bin/ts-node -O '{"module":"commonjs","moduleResolution":"node"}' \

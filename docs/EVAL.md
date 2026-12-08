@@ -8,14 +8,14 @@
 
 | 项 | 状态 |
 | --- | --- |
-| 检索消融代码 | 已有：`server/src/ai/eval/retrieval-runner.ts` |
-| 端到端 judge | 已有：`server/src/ai/eval/evaluators.ts` |
-| baseline | 已有：`server/eval-baseline.json`、`server/eval-baseline-tech.json` |
-| 门禁纯函数 | 已有：`server/src/ai/eval/gate.ts` |
-| `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `server/package.json` |
+| 检索消融代码 | 已有：`apps/api/src/ai/eval/retrieval-runner.ts` |
+| 端到端 judge | 已有：`apps/api/src/ai/eval/evaluators.ts` |
+| baseline | 已有：`apps/api/eval-baseline.json`、`apps/api/eval-baseline-tech.json` |
+| 门禁纯函数 | 已有：`apps/api/src/ai/eval/gate.ts` |
+| `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `apps/api/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
 | 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载 |
-| 当前工作区 | 阶段 A 批次 3：`tsc` 0、89 个单测 / 33 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
+| 当前工作区 | 阶段 B 批次 4（monorepo）：`tsc` 0、89 个单测 / 33 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
 
 现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
 需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。
@@ -32,10 +32,10 @@
 ### 2.1 反馈用例（阶段 A 批次 2）
 
 管理员在 `/admin/feedback` 把点踩反馈提升为评测用例，写进 `kh_eval_case`；导出命令把
-工作集写成累积的 `server/eval-feedback-cases.json`（不存在时视为空）：
+工作集写成累积的 `apps/api/eval-feedback-cases.json`（不存在时视为空）：
 
 ```bash
-pnpm --dir server eval:cases:export
+pnpm --dir apps/api eval:cases:export
 ```
 
 - 文件包含 `version` / `generatedAt` / `cases`，`cases` 是 `GoldenItem` 形态；
@@ -119,7 +119,7 @@ policy 扩到 50–100 题，覆盖：
 
 ## 4. 当前 baseline
 
-来源：`server/eval-baseline.json`、`server/eval-baseline-tech.json`
+来源：`apps/api/eval-baseline.json`、`apps/api/eval-baseline-tech.json`
 （gitSha `47a5d02`，2026-11-04）。
 
 ### 4.1 policy
@@ -142,7 +142,7 @@ policy 扩到 50–100 题，覆盖：
 
 ### 4.3 阶段 A 当前工作区实测（2026-12-08）
 
-`pnpm --dir server eval:retrieval` 实测；语料 110 篇、policy 题库 22 条（可答 18 / 不可答 4）。
+`pnpm --dir apps/api eval:retrieval` 实测；语料 110 篇、policy 题库 22 条（可答 18 / 不可答 4）。
 **这是阶段 A 冒烟结果，不是新 baseline**：当前库含 BOT / 演示数据，baseline 仍停在旧 SHA。
 
 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
@@ -166,7 +166,7 @@ policy 扩到 50–100 题，覆盖：
 
 ## 5. 门禁
 
-阈值来自 `server/src/ai/eval/eval-baseline.types.ts`：
+阈值来自 `apps/api/src/ai/eval/eval-baseline.types.ts`：
 
 | 规则 | 阈值 |
 | --- | --- |
@@ -188,18 +188,18 @@ policy 扩到 50–100 题，覆盖：
 
 ```bash
 # 端到端实验（Langfuse / judge）
-pnpm --dir server eval:rag
+pnpm --dir apps/api eval:rag
 
 # 只跑检索消融
-pnpm --dir server eval:retrieval
+pnpm --dir apps/api eval:retrieval
 
 # 检索 + 端到端 + 门禁
-pnpm --dir server eval:ci
-pnpm --dir server eval:ci -- --suite=all
-pnpm --dir server eval:ci -- --update   # 确认口径后更新 baseline
+pnpm --dir apps/api eval:ci
+pnpm --dir apps/api eval:ci -- --suite=all
+pnpm --dir apps/api eval:ci -- --update   # 确认口径后更新 baseline
 
 # 把管理端提升的反馈用例导出为版本化 JSON
-pnpm --dir server eval:cases:export
+pnpm --dir apps/api eval:cases:export
 ```
 
 `eval:ci` 需要真实 Postgres / ES / 模型 Key；不要放进单测或普通 CI。
@@ -228,14 +228,14 @@ pnpm --dir server eval:cases:export
 
 ## 9. 相关代码
 
-- `server/src/ai/eval/retrieval-runner.ts`
-- `server/src/ai/eval/retrieval-metrics.ts`
-- `server/src/ai/eval/evaluators.ts`
-- `server/src/ai/eval/gate.ts`
-- `server/src/ai/eval/run-retrieval-benchmark.ts`
-- `server/src/ai/eval/run-eval-ci.ts`
-- `server/src/ai/eval/feedback-eval-cases.ts`
-- `server/src/ai/eval/export-feedback-cases.ts`
-- `server/eval-feedback-cases.json`（导出后生成）
-- `server/eval-baseline.json`
-- `server/eval-baseline-tech.json`
+- `apps/api/src/ai/eval/retrieval-runner.ts`
+- `apps/api/src/ai/eval/retrieval-metrics.ts`
+- `apps/api/src/ai/eval/evaluators.ts`
+- `apps/api/src/ai/eval/gate.ts`
+- `apps/api/src/ai/eval/run-retrieval-benchmark.ts`
+- `apps/api/src/ai/eval/run-eval-ci.ts`
+- `apps/api/src/ai/eval/feedback-eval-cases.ts`
+- `apps/api/src/ai/eval/export-feedback-cases.ts`
+- `apps/api/eval-feedback-cases.json`（导出后生成）
+- `apps/api/eval-baseline.json`
+- `apps/api/eval-baseline-tech.json`

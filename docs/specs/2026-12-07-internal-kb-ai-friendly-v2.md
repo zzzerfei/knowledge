@@ -1,6 +1,6 @@
 # 内部团队知识库 AI 友好改造 v2（A/B 两阶段）
 
-- 状态：阶段 A 批次 1 已提交；批次 2（反馈闭环）已实施，BOT-1/2/7 已通过本机真实栈（3 tests）；批次 3 待做
+- 状态：阶段 A 批次 1/2/3 已提交；BOT-1/2/7/10 已通过本机真实栈（4 tests）
 - 日期：2026-12-07
 - 分支：`feature/ai-friendly-refactor`
 - 定位：**团队内部知识库**（单组织、单租户），不是作品集、不是对外 SaaS
@@ -351,9 +351,9 @@ Playwright、CI。
 - **输入**：`kh_ai_feedback` 表、AiFeedbackService、AiMessageEntity、ObservabilityService 的反馈查询
 - **验收标准**：AC-7, AC-8, AC-9, AC-10, AC-11（A 部分）, AC-23（A 部分）
 - **交接物**：抽 `FeedbackRepository`；员工反馈接口与聊天按钮；管理端反馈页；`kh_eval_case`；导出命令；BOT-7
-- **状态（2026-12-08）**：已实施，待提交；`85` 单测 / `27` API 契约通过；BOT-1/2/7
-  在本机真实栈 3 tests 通过。反馈详情当前展示 trace_id、问题、回答、引用；完整阶段 span
-  随批次 3 观测页接入。
+- **状态（2026-12-08）**：批次 2 已完成并提交；完成时 `85` 单测 / `27` API 契约通过，
+  BOT-1/2/7 已通过本机真实栈。批次 3 后全量为 89 单测 / 33 契约；完整阶段 span 仍按
+  AC-23 留阶段 B。
 
 **批次 3（阶段 A）：最小稳定性 + 主链路**
 
@@ -361,6 +361,9 @@ Playwright、CI。
 - **输入**：ObservabilityModule / Page、现有 trace / 日志、seed 数据
 - **验收标准**：AC-18, AC-22（A 部分）, AC-23（A 部分）, AC-14（A 部分）
 - **交接物**：`/health` + `/ready`、观测页路由、反馈到 trace 的跳转、BOT-10、阶段 A 评测结果记录
+- **状态（2026-12-08）**：已实施并提交；`/ready` 已接 PG / ES / Redis，Neo4j / RabbitMQ
+  降级；`ObservabilityModule` 注册、`/admin/observability` 路由已挂；BOT-10 通过；检索消融
+  实测已记录到 [EVAL.md](../../EVAL.md) §4.3。完整阶段 span 仍按 AC-23 留阶段 B。
 
 **批次 4（阶段 B）：monorepo 搬迁 + 根脚本（1a）**
 

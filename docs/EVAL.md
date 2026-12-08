@@ -15,7 +15,7 @@
 | `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `server/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
 | 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载 |
-| 当前工作区 | 阶段 A 批次 2：`tsc` 0、85 个单测 / 27 个 e2e、client 构建通过；baseline 仍是旧 git SHA |
+| 当前工作区 | 阶段 A 批次 3：`tsc` 0、89 个单测 / 33 个 e2e、BOT 4 条、client 构建通过；baseline 仍是旧 git SHA |
 
 现有 baseline 生成于 `47a5d02`（2026-11-04），与当前工作区不一致。Phase 2/3
 需要重建语料索引后重新生成 baseline，并在文件里保留旧值做对比。
@@ -140,7 +140,21 @@ policy 扩到 50–100 题，覆盖：
 | hybrid | 1.000 | 0.817 | 0.864 | 0.33 | 236ms | 352ms |
 | hybrid-rerank | 1.000 | 0.883 | 0.913 | 0.17 | 1009ms | 1552ms |
 
-### 4.3 已知问题
+### 4.3 阶段 A 当前工作区实测（2026-12-08）
+
+`pnpm --dir server eval:retrieval` 实测；语料 110 篇、policy 题库 22 条（可答 18 / 不可答 4）。
+**这是阶段 A 冒烟结果，不是新 baseline**：当前库含 BOT / 演示数据，baseline 仍停在旧 SHA。
+
+| 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| bm25 | 94.4% | 0.803 | 0.838 | 0.0% | 8ms | 19ms |
+| vector | 94.4% | 0.880 | 0.896 | 25.0% | 205ms | 319ms |
+| hybrid | 100.0% | 0.863 | 0.897 | 0.0% | 119ms | 313ms |
+| hybrid-rerank | 100.0% | 0.872 | 0.904 | 25.0% | 381ms | 619ms |
+
+阶段 B 清理测试数据、重建语料索引后重跑并更新 baseline；在此之前不要把本表当门禁基线。
+
+### 4.4 已知问题
 
 1. **policy 题库太容易**：所有模式 Recall@5 都是 100%，指标无法区分改进。
    扩题前，不要用 policy 的 Recall 证明“优化有效”。

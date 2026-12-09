@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Empty, Popconfirm, Space, Spin, Tag, Typography, message } from 'antd'
 import { DocumentMarkdown } from '../components/DocumentMarkdown'
-import DocumentEngagement from '../components/DocumentEngagement'
 import { documentApi } from '../api'
 import { ApiError } from '../api/client'
 import type { DocumentItem } from '../types'
@@ -153,7 +152,6 @@ export default function DocumentDetailPage() {
         </Typography.Paragraph>
       ) : null}
       <DocumentMarkdown content={doc.content || ''} />
-      <DocumentEngagement doc={doc} onChange={setDoc} />
     </div>
   )
 }

@@ -16,12 +16,6 @@ import UsersPage from './pages/admin/UsersPage'
 import RolesPage from './pages/admin/RolesPage'
 import TeamsPage from './pages/admin/TeamsPage'
 import ReviewsPage from './pages/admin/ReviewsPage'
-import CategoriesPage from './pages/admin/CategoriesPage'
-import FavoritesPage from './pages/FavoritesPage'
-import DocumentVersionsPage from './pages/DocumentVersionsPage'
-import SharePage from './pages/SharePage'
-import NotificationsPage from './pages/NotificationsPage'
-import BroadcastPage from './pages/admin/BroadcastPage'
 import FeedbackAdminPage from './pages/admin/FeedbackAdminPage'
 import ObservabilityPage from './pages/admin/ObservabilityPage'
 import { can, isAdmin, isReviewer } from './utils'
@@ -43,7 +37,6 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
-      <Route path="/share/:code" element={<SharePage />} />
       <Route
         path="/"
         element={
@@ -79,26 +72,10 @@ export default function App() {
           }
         />
         <Route
-          path="favorites"
-          element={
-            <Perm code="document:list">
-              <FavoritesPage />
-            </Perm>
-          }
-        />
-        <Route
           path="documents/new"
           element={
             <Perm code="document:create">
               <DocumentEditPage />
-            </Perm>
-          }
-        />
-        <Route
-          path="documents/:id/versions"
-          element={
-            <Perm code="document:list">
-              <DocumentVersionsPage />
             </Perm>
           }
         />
@@ -144,7 +121,6 @@ export default function App() {
             )
           }
         />
-        <Route path="notifications" element={<NotificationsPage />} />
         <Route
           path="profile"
           element={
@@ -164,14 +140,6 @@ export default function App() {
         <Route
           path="admin/teams"
           element={isAdmin(user) ? <TeamsPage /> : <Navigate to="/dashboard" replace />}
-        />
-        <Route
-          path="admin/notifications"
-          element={isAdmin(user) ? <BroadcastPage /> : <Navigate to="/dashboard" replace />}
-        />
-        <Route
-          path="admin/categories"
-          element={isAdmin(user) ? <CategoriesPage /> : <Navigate to="/dashboard" replace />}
         />
         <Route
           path="admin/reviews"

@@ -21,8 +21,10 @@ function user(patch: Partial<AuthUser> = {}): AuthUser {
 function createService() {
   const em = {
     findOne: jest.fn(),
+    find: jest.fn().mockResolvedValue([]),
     create: jest.fn((_entity, data) => data),
     save: jest.fn(async (data) => data),
+    update: jest.fn().mockResolvedValue({}),
     query: jest.fn().mockResolvedValue([]),
   };
   const redis = {
@@ -30,13 +32,15 @@ function createService() {
     set: jest.fn().mockResolvedValue("OK"),
     incr: jest.fn().mockResolvedValue(1),
   };
+  const contentModel = { updateMany: jest.fn().mockResolvedValue({}) };
+  const pipeline = { removeDocumentIndexes: jest.fn().mockResolvedValue(undefined) };
   const service = new LibraryService(
     em as unknown as EntityManager,
-    {} as Model<never>,
+    contentModel as unknown as Model<never>,
     redis as unknown as RedisService,
-    {} as PipelineOrchestrator,
+    pipeline as unknown as PipelineOrchestrator,
   );
-  return { service, em, redis };
+  return { service, em, redis, contentModel, pipeline };
 }
 
 describe('LibraryService 库级可见性', () => {
@@ -129,5 +133,38 @@ describe('LibraryService 库级可见性', () => {
       [expect.any(String), 't1', 't2'],
     );
     expect(redis.incr).toHaveBeenCalled();
+  });
+
+  it('remove：只清理已建表的审核记录，不会 DELETE 不存在的互动表', async () => {
+    const { service, em, contentModel, pipeline } = createService();
+    const lib = {
+      id: 'l1',
+      name: '研发规范',
+      ownerId: 'u1',
+      isPublic: false,
+      deleted: false,
+      rebuildStatus: 'idle',
+    };
+    em.findOne.mockResolvedValue(lib);
+    em.find.mockResolvedValue([{ id: 'd1' }, { id: 'd2' }]);
+
+    await expect(
+      service.remove('l1', user({ roles: [RoleCode.ADMIN] })),
+    ).resolves.toEqual({ id: 'l1', deleted: true, documents: 2 });
+
+    const sql = em.query.mock.calls.map(([query]) => String(query)).join('\n');
+    for (const table of [
+      'kh_favorite',
+      'kh_document_like',
+      'kh_comment',
+      'kh_share',
+      'kh_document_version',
+      'kh_notification',
+    ]) {
+      expect(sql).not.toContain(table);
+    }
+    expect(sql).toContain('kh_document_review');
+    expect(pipeline.removeDocumentIndexes).toHaveBeenCalledTimes(2);
+    expect(contentModel.updateMany).toHaveBeenCalled();
   });
 });

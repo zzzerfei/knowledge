@@ -258,33 +258,10 @@ export class LibraryService implements LibraryAccessPort {
     }
 
     if (docIds.length) {
-      // 互动 / 版本 / 审核 / 分享 / 通知都按文档 ID 清理，避免留下孤儿数据
-      await this.em.query(
-        `DELETE FROM kh_favorite WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
-      await this.em.query(
-        `DELETE FROM kh_document_like WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
-      await this.em.query(
-        `DELETE FROM kh_comment WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
-      await this.em.query(
-        `DELETE FROM kh_share WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
+      // 只清理已建表的审核记录；互动 / 版本 / 分享 / 通知模块还没接，
+      // 不要 DELETE 不存在的表，否则新库上删库会直接 500。
       await this.em.query(
         `DELETE FROM kh_document_review WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
-      await this.em.query(
-        `DELETE FROM kh_document_version WHERE document_id = ANY($1::bigint[])`,
-        [docIds],
-      );
-      await this.em.query(
-        `DELETE FROM kh_notification WHERE document_id = ANY($1::bigint[])`,
         [docIds],
       );
       await this.em.query(
@@ -345,6 +322,8 @@ export class LibraryService implements LibraryAccessPort {
   }
 
   private async runReindex(libraryId: string, docIds: string[]) {
+    let completed = false;
+    try {
     let failed = 0;
     let build: Awaited<ReturnType<PipelineOrchestrator["beginIndexRebuild"]>>;
     try {
@@ -408,6 +387,26 @@ export class LibraryService implements LibraryAccessPort {
     this.logger.log(
       `整库重建完成：libraryId=${libraryId}, docs=${docIds.length}, failed=${failed}`,
     );
+    completed = true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`整库重建异常退出：libraryId=${libraryId}, ${message}`);
+    } finally {
+      if (!completed) {
+        await this.em
+          .update(
+            LibraryEntity,
+            { id: libraryId },
+            { rebuildStatus: "failed", lastRebuiltAt: new Date() },
+          )
+          .catch((error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error(
+              `整库重建失败状态回写失败：libraryId=${libraryId}, ${message}`,
+            );
+          });
+      }
+    }
   }
 
   /** 库维度文档数：不传 libraryId 时统计全部 { libraryId: count } */

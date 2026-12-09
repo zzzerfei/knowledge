@@ -9,8 +9,8 @@
 “上传 → 发布 → 检索 → 问答 → 引用 → 反馈 → 评测 → trace”这条内部知识库主链路
 做成可评测、可回滚、可迁移的工程系统。
 
-**当前状态**：113 个单测 / 38 个 API 契约 / 10 条 Playwright BOT（最近一次本机
-真实栈通过）；101 篇评测语料、BM25 / 向量 / 混合 / rerank 四模式消融；`eval:ci`
+**当前状态**：113 个单测 / 38 个 API 契约 / 10 条 Playwright BOT（2026-12-09 本机
+真实栈 10/10）；101 篇评测语料、BM25 / 向量 / 混合 / rerank 四模式消融；`eval:ci`
 回归门禁；ES 版本索引 + 别名、MQ 幂等 / 重试 / DLQ、TypeORM migration、单机 Docker
 已落地。
 
@@ -201,6 +201,7 @@ pnpm docker:up
 
 Web 打开 `http://localhost:8080`，nginx 把 `/api/` 反代到 `api:3000`；API 仍暴露
 `http://localhost:3000`。停栈用 `pnpm docker:down`，只校验配置用 `pnpm check:compose`。
+app profile 按 fresh volume 设计；已有 volume 先跑 `pnpm --dir apps/api migration:run`。
 
 ### 6. API 契约与 CI
 
@@ -294,13 +295,16 @@ pnpm check:compose
 - **rerank 延迟**：P95 约 545 ms，是排序质量的代价；演示时要说明。
 - **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`。
 - **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用。
-- **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现。
+- **未接完的模块已隐藏**：收藏 / 通知 / 分享 / 分类 / 广播 / 版本的后端模块仍未注册到 `AppModule`，但对应前端路由已移除，不在演示路径。
+- **BOT 不是真实 RAG**：10 条 BOT 跑真实 API / DB / 搜索 / 反馈链路，但问答回答由 fixture 落库，不调真实模型；真实模型只在 `eval:rag` / `eval:ci`。
+- **覆盖率不是全平台**：单测行覆盖 9.57%，集中在库可见性、反馈、MQ、alias、健康检查等接缝；CI 不跑 BOT / eval / migration:test。
+- **单机 Docker 按 fresh volume 设计**：已有 volume 先跑 `pnpm --dir apps/api migration:run`；容器本身不执行 migration。
 - **本地演示配置不是生产配置**：公开注册默认开启、CORS 宽松、演示账号密码为 `123456`；不要直接公网部署。批次 7 的安全 / 运维硬化尚未实施。
 
-## 贡献边界
+## 实现范围
 
-本项目在开源知识库项目基础上做二次开发。上游提供基础的知识库 / 文档 / 检索 / 问答
-框架；本仓库的增量工作集中在：
+本项目为独立实现；第三方依赖（NestJS、Elasticsearch、Neo4j、RabbitMQ 等）按各自
+license 使用。主要实现集中在：
 
 - **库级可见性**：知识库成为唯一可见性边界，文档继承库可见性；ES / Neo4j 查询层统一过滤。
 - **反馈闭环**：点赞 / 点踩 → 管理端处理 → 提升为版本化评测用例 → `eval:ci` 回归。
@@ -329,4 +333,5 @@ pnpm check:compose
 
 ## 说明
 
-本项目在开源知识库项目基础上做了整理与二次开发，用于内部团队知识库。
+本项目用于内部团队知识库与面试演示；开发过程中使用 Claude Code 作为结对工具，
+需求、取舍、验收和提交由作者负责。

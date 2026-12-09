@@ -8,6 +8,7 @@ import {
   type LibraryAccessScope,
 } from '../library/library-visibility';
 import { wrapEsQuery } from '../document/document-access';
+import { expandRetrievalQuery } from '../ai/retrieval-query';
 import {
   IndexAliasManager,
   type IndexAliasState,
@@ -250,7 +251,7 @@ export class VectorIndexService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn('跳过关键词检索（ES 不可用）');
       return [];
     }
-    const trimmed = query.trim();
+    const trimmed = expandRetrievalQuery(query).trim();
     if (!trimmed) return [];
 
     const k = this.clampTopK(topK);

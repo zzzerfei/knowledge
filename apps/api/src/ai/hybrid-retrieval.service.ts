@@ -9,6 +9,7 @@ import {
   type LibraryAccessPort,
 } from '../library/library-access.port';
 import type { AuthUser } from '../auth/auth-user.interface';
+import { expandRetrievalQuery } from './retrieval-query';
 
 /** 观测页读取的检索缓存计数 key；当前未接缓存时读取值为 0。 */
 export function retrievalCacheStatKeys() {
@@ -65,7 +66,11 @@ export class HybridRetrievalService {
       return [];
     }
 
-    const reranked = await this.reranker.rerank(query, fused, fused.length);
+    const reranked = await this.reranker.rerank(
+      expandRetrievalQuery(query),
+      fused,
+      fused.length,
+    );
     if (reranked?.length) {
       const kept =
         this.minScore > 0

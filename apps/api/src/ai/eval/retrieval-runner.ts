@@ -14,6 +14,7 @@ import type { ChunkHit } from "../../pipeline/types/pipeline.types";
 import type { EmbeddingService } from "../../pipeline/embedding.service";
 import type { VectorIndexService } from "../../pipeline/vector-index.service";
 import type { RerankerService } from "../reranker.service";
+import { expandRetrievalQuery } from "../retrieval-query";
 import {
   dedupeDocIds,
   firstGoldRank,
@@ -157,7 +158,11 @@ export function buildRetrievalModes(
           hybridTopK,
           scope,
         });
-        const reranked = await reranker.rerank(item.query, fused, chunkDepth);
+        const reranked = await reranker.rerank(
+          expandRetrievalQuery(item.query),
+          fused,
+          chunkDepth,
+        );
         return (reranked ?? fused).slice(0, chunkDepth);
       },
     },

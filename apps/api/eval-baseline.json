@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T15:08:49.971Z",
-  "gitSha": "548fa74",
+  "generatedAt": "2026-12-09T07:58:20.634Z",
+  "gitSha": "b8445b9",
   "datasetVersion": "retrieval-v2+feedback-1",
   "corpus": {
     "documents": 101
@@ -25,36 +25,36 @@
     },
     "modes": {
       "bm25": {
-        "recallAt5": 0.8947368421052632,
-        "mrrAt10": 0.7675438596491229,
-        "ndcgAt10": 0.7996071613271741,
+        "recallAt5": 0.9473684210526315,
+        "mrrAt10": 0.8289473684210527,
+        "ndcgAt10": 0.8591297799361982,
         "hardNegativeTop1Rate": 0,
         "p50LatencyMs": 3,
-        "p95LatencyMs": 5
+        "p95LatencyMs": 14.29999999999999
       },
       "vector": {
         "recallAt5": 0.8947368421052632,
         "mrrAt10": 0.8333333333333334,
         "ndcgAt10": 0.8489963028195504,
         "hardNegativeTop1Rate": 0.25,
-        "p50LatencyMs": 122,
-        "p95LatencyMs": 339.79999999999995
+        "p50LatencyMs": 119,
+        "p95LatencyMs": 405.2
       },
       "hybrid": {
         "recallAt5": 0.9473684210526315,
-        "mrrAt10": 0.8175438596491228,
-        "ndcgAt10": 0.8499322270724976,
+        "mrrAt10": 0.8614035087719298,
+        "ndcgAt10": 0.8949957632360778,
         "hardNegativeTop1Rate": 0,
-        "p50LatencyMs": 111,
-        "p95LatencyMs": 290.9
+        "p50LatencyMs": 126,
+        "p95LatencyMs": 320.99999999999994
       },
       "hybrid-rerank": {
-        "recallAt5": 0.9473684210526315,
-        "mrrAt10": 0.868421052631579,
-        "ndcgAt10": 0.8890941716165459,
+        "recallAt5": 1,
+        "mrrAt10": 0.8947368421052632,
+        "ndcgAt10": 0.9223010007518858,
         "hardNegativeTop1Rate": 0.25,
-        "p50LatencyMs": 460,
-        "p95LatencyMs": 544.9999999999999
+        "p50LatencyMs": 440,
+        "p95LatencyMs": 651.8999999999999
       }
     }
   },

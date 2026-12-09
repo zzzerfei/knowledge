@@ -41,7 +41,9 @@ description: knowledge-hub 的入口文档 —— 项目是什么、技术栈、
   BOT-8。
 - **阶段 B 批次 6e 已提交**：API / Web Dockerfile、nginx SSE 反代、app compose
   profile、`check:compose`、BOT-3/4/5/6。
-- 验证：`tsc` 0 错误；113 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
+- **批次 7a-1 已提交**：init SQL 拆分为 `01-schema` / `02-bootstrap` / `99-dev-seed`；
+  migration 基线不创建 demo 账号。面试就绪修复（demo-clean / canary 同义扩展）已落地。
+- 验证：`tsc` 0 错误；118 个单测 / 38 个 e2e 通过；client `tsc -b` / Vite 构建通过；
   BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）；根 `pnpm build` 通过。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册；
   `telemetry` / `social` 等仍可能没注册或没有对应表，改之前先确认依赖接完。
@@ -119,7 +121,7 @@ cd apps/api && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test             # Jest，当前 13 个 spec / 113 tests
+pnpm --dir apps/api test             # Jest，当前 14 个 spec / 118 tests
 pnpm --dir apps/api test:e2e         # 当前 7 suites / 38 tests（含阶段 A API 契约）
 pnpm --dir apps/api eval:rag         # 端到端实验
 pnpm --dir apps/api eval:retrieval   # 检索消融

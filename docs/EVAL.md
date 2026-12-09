@@ -15,9 +15,9 @@
 | `eval:retrieval` / `eval:ci` / `eval:cases:export` 脚本 | 已接入 `apps/api/package.json` |
 | `run-eval-ci.ts` | 已修：改用 `AGENT_EVALUATOR_FNS`，并区分 skipped / failed；会读取反馈用例文件 |
 | 反馈用例 | 管理端提升写 `kh_eval_case`；`eval:cases:export` 导出累积 JSON；`eval:ci` / `eval:retrieval` 自动加载；重复提升 / 重复导出幂等 |
-| 当前工作区 | 阶段 B 批次 6e：`tsc` 0、113 个单测 / 38 个 e2e、BOT 10 条、client 构建通过；baseline 已重跑 |
+| 当前工作区 | 2026-12-09：`tsc` 0、118 个单测 / 38 个 e2e、BOT 10 条、client 构建通过；baseline 已重跑（b8445b9） |
 
-当前 baseline 生成于 `548fa74`（2026-12-08），语料 101 篇；policy 带 1 条反馈用例，
+当前 baseline 生成于 `b8445b9`（2026-12-09），语料 101 篇；policy 带 1 条反馈用例，
 数据集版本 `retrieval-v2+feedback-1`。旧 baseline（`47a5d02`）保留在 §4.3 做对比。
 
 ## 2. 数据集
@@ -124,16 +124,16 @@ policy 扩到 50–100 题，覆盖：
 ## 4. 当前 baseline
 
 来源：`apps/api/eval-baseline.json`、`apps/api/eval-baseline-tech.json`
-（gitSha `548fa74`，2026-12-08，语料 101 篇）。
+（gitSha `b8445b9`，2026-12-09，语料 101 篇）。
 
 ### 4.1 policy（`retrieval-v2+feedback-1`，22 题 + 1 条反馈用例）
 
 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 干扰 Top1 | P50 | P95 |
 | --- | --- | --- | --- | --- | --- | --- |
-| bm25 | 89.5% | 0.768 | 0.800 | 0.0% | 3ms | 5ms |
-| vector | 89.5% | 0.833 | 0.849 | 25.0% | 122ms | 340ms |
-| hybrid | 94.7% | 0.818 | 0.850 | 0.0% | 111ms | 291ms |
-| hybrid-rerank | 94.7% | 0.868 | 0.889 | 25.0% | 460ms | 545ms |
+| bm25 | 94.7% | 0.829 | 0.859 | 0.0% | 3ms | 14ms |
+| vector | 89.5% | 0.833 | 0.849 | 25.0% | 119ms | 405ms |
+| hybrid | 94.7% | 0.861 | 0.895 | 0.0% | 126ms | 321ms |
+| hybrid-rerank | 100% | 0.895 | 0.922 | 25.0% | 440ms | 652ms |
 
 端到端 Agent：10 题；intent / tool / groundedness 1.000，hit@5 0.750，
 precision@5 0.667，completeness 0.875。
@@ -174,13 +174,16 @@ tech（语料 100 篇）：
 
 ### 4.4 已知问题
 
-1. **新反馈用例未进 Top-5**：`上线前如何做金丝雀验证？`（金标《生产环境变更与发布流程》）
-   在 hybrid-rerank 下仍未进 Top-5，agent hit@5 = 0.750。下一步查 rerank 排序与金标粒度。
+1. **canary 已闭环（2026-12-09）**：`上线前如何做金丝雀验证？` 四模式全 miss；
+   根因是金标 policy 文档写“灰度”、query 写“金丝雀”，词面不重合，“金丝雀”
+   只出现在干扰项《Agent 服务部署、限流与灰度》。给 BM25 + rerank query 加同义扩展后，
+   canary 从 miss→#2；hybrid-rerank Recall@5 94.7→100%，MRR 0.868→0.895，
+   nDCG 0.889→0.922。
 2. **rerank 放大硬干扰**：policy / tech 的 hybrid-rerank 干扰 Top1 都是 25% / 16.7%，
    需要继续排查阈值和同域干扰。
-3. **rerank 延迟高**：policy P95 545ms、tech P95 548ms；演示时要说明成本。
-4. **policy 指标仍有天花板**：反馈用例把 Recall 拉低到 94.7%，但题库仍偏容易，
-   扩到 50–100 题前不要用单点提升证明优化有效。
+3. **rerank 延迟高**：policy P95 652ms、tech P95 548ms；演示时要说明成本。
+4. **policy 指标仍有天花板**：Recall@5 已到 100%，但题库仍偏容易；扩到 50–100 题前
+   不要用单点提升证明优化有效。
 
 ## 5. 门禁
 
@@ -235,7 +238,7 @@ pnpm --dir apps/api eval:clean -- --apply
 
 | query | 期望 | 实际 | 原因 | 修复 | 前后指标 |
 | --- | --- | --- | --- | --- | --- |
-| 上线前如何做金丝雀验证？ | Top-5 命中《生产环境变更与发布流程》 | hybrid-rerank 未进 Top-5 | 待查：query 与标题词面差异 / rerank 排序 | 待补同义词或调整金标 | 反馈用例加入后 hit@5 0.750；后续重跑同表 |
+| 上线前如何做金丝雀验证？ | Top-5 命中《生产环境变更与发布流程》 | 四模式全 miss；rerank miss | 词面缺口：政策文档写“灰度”，query 写“金丝雀”；“金丝雀”只出现在干扰技术文档 | BM25 + rerank query 加同义扩展（金丝雀→灰度/灰度发布） | canary miss→#2；hybrid-rerank Recall@5 94.7→100%，MRR 0.868→0.895，nDCG 0.889→0.922 |
 
 分析顺序：
 

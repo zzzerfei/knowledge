@@ -16,7 +16,8 @@
 当前阶段：阶段 A 批次 1/2/3 已提交；阶段 B 批次 4（monorepo 1a）、5（shared / OpenAPI /
 CI）、6a（ES 索引 alias / 重建 / 回滚）、6b（MQ 幂等 / 重试 / DLQ）、6c（TypeORM
 migration）、6d（数据清理 / baseline / 反馈数据集）、6e（单机 Docker + 补 BOT）
-已提交；BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）。
+已提交；7a-1（init SQL 拆分）、面试就绪修复（demo-clean / canary 同义扩展）已落地；
+BOT-1…10 全部通过本机真实栈（`pnpm test:e2e:bot`，10 tests）。
 
 ## 技术栈
 
@@ -78,7 +79,7 @@ cd apps/api && cp .env.example .env && docker compose up -d
 
 # 后端
 pnpm dev:api                         # :3000；等价 pnpm --dir apps/api start:dev
-pnpm --dir apps/api test             # Jest，rootDir=src；当前 13 个 .spec.ts / 113 tests
+pnpm --dir apps/api test             # Jest，rootDir=src；当前 14 个 .spec.ts / 118 tests
 pnpm --dir apps/api test:e2e         # 当前 7 suites / 38 tests（含阶段 A API 契约）
 pnpm --dir apps/api eval:rag         # 端到端实验
 pnpm --dir apps/api eval:retrieval   # 检索消融
@@ -144,7 +145,7 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 
 ## 测试现状与目标
 
-现状：`apps/api/src` 下有 13 个 `.spec.ts`（113 个测试通过），覆盖库可见性、LibraryService、
+现状：`apps/api/src` 下有 14 个 `.spec.ts`（118 个测试通过），覆盖库可见性、LibraryService、
 反馈映射/服务、健康检查、shared 常量、检索指标、`document-access`、ES 索引 alias
 生命周期和 MQ 幂等 / 重试 / DLQ；`apps/api/test` 有 7 个 e2e（38 个测试，含阶段 A 库 /
 反馈 / 健康 / 观测 / OpenAPI / CI 契约）；前端没有组件测试，client 构建通过。
@@ -185,10 +186,10 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件；
   改之前先拆职责，不要继续加分支。
 - 阶段 A 批次 1/2/3 已提交；阶段 B 批次 4 / 5 / 6a / 6b / 6c / 6d / 6e 已提交：`tsc` 0、
-  113 单测、38 e2e、client 构建通过；BOT-1…10 全部通过本机真实栈；`/ready` 实测
+  118 单测、38 e2e、client 构建通过；BOT-1…10 全部通过本机真实栈；`/ready` 实测
   PG / ES / Redis 正常、Neo4j degraded；`/openapi.json` / `/docs` 已可访问；ES 别名已迁移
   并支持重建 / 回滚；MQ 已有幂等 / 重试 / DLQ / 重放；TypeORM migration 已接入并通过空库
-  测试；baseline 已更新到 `548fa74`；单机 Docker 可一键起应用 + 基础设施。
+  测试；baseline 已更新到 `b8445b9`；单机 Docker 可一键起应用 + 基础设施。
 - `library` / `AiFeedbackService` / `HealthModule` / `ObservabilityModule` 已注册到
   `AppModule`；`telemetry` / `social` 等仍可能没注册或没有对应表；改动前先确认依赖是否接完。
 - BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `pnpm --dir apps/api eval:clean -- --apply`。

@@ -1,9 +1,18 @@
 # knowledge-hub
 
-一个面向团队的知识库中台：文档从上传、审核、发布，到全文检索、混合检索、Agentic RAG 问答、知识图谱，形成一条完整的知识生产与消费链路。
+一个面向团队内部的知识库：文档从上传、审核、发布，到全文检索、混合检索、Agentic RAG 问答、知识图谱，形成一条完整的知识生产与消费链路。
 
 前端 React 管理台与服务端 NestJS API 同仓库维护：`apps/web` + `apps/api` +
 `packages/shared`。
+
+**项目定位**：基于开源知识库项目二次开发。重点不是再做一个 RAG demo，而是把
+“上传 → 发布 → 检索 → 问答 → 引用 → 反馈 → 评测 → trace”这条内部知识库主链路
+做成可评测、可回滚、可迁移的工程系统。
+
+**当前状态**：113 个单测 / 38 个 API 契约 / 10 条 Playwright BOT（最近一次本机
+真实栈通过）；101 篇评测语料、BM25 / 向量 / 混合 / rerank 四模式消融；`eval:ci`
+回归门禁；ES 版本索引 + 别名、MQ 幂等 / 重试 / DLQ、TypeORM migration、单机 Docker
+已落地。
 
 ## 功能概览
 
@@ -13,29 +22,38 @@
   - 文档级关键词索引 → Elasticsearch 别名 `kh_document`（版本索引 `_vN`）
   - 实体关系抽取 → Neo4j 知识图谱
 - **混合检索**：BM25 关键词召回 + 向量 kNN 召回 → RRF 融合 → rerank 精排
-- **Agentic RAG**：模型自主调用 `retrieve_knowledge` / `retrieve_graph` / `rewrite_query` / `web_search`，检索不足时改写再查，仍不足才联网
+- **Agentic RAG**：模型自主调用 `retrieve_knowledge` / `rewrite_query` / `web_search`，权限允许时并行调用 `retrieve_graph`；检索不足时改写再查，仍不足才联网
 - **对话记忆**：Redis 短期热窗口 + PostgreSQL 持久化，可选接入 Mem0 长期记忆
-- **权限与可见性**：JWT → 角色 → 权限码 → 资源归属四层校验；普通用户可见「本人创建 ∪ 已发布且公开 ∪ 已发布且同团队」，管理员 / 审核员不受限，过滤条件下沉到 Elasticsearch / Neo4j 查询层
+- **权限与可见性**：JWT → 角色 → 权限码 → 资源归属四层校验；知识库是唯一可见性边界，文档继承库可见性（公开 / 团队 / 私有 + 负责人），作者保留只读自己文档的窄例外；管理员 / 审核员不受限，可读库集合下沉到 Elasticsearch 的 `library_id` 过滤
 - **文件解析**：PDF / Word / PPT / Excel / 图片经 MinerU 转为 Markdown，图片回传 RustFS；txt / md 本地直读
 - **可观测与评测**：可选接入 Langfuse / OpenTelemetry，内置 RAG 离线评测脚本
 
-## 设计与评测
+## 评测结果
 
-当前分支已完成阶段 A + 阶段 B 批次 4–6e：`tsc` 0、113 单测 / 38 e2e、BOT-1…10
-全部通过本机真实栈；单机 Docker 可一键起应用 + 基础设施。当前设计与进度以
-[内部团队知识库 v2](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md) 为准：
+当前 baseline 生成于 `548fa74`（2026-12-08），语料 101 篇。详细口径、失败样例和门禁
+见 [评测指南](docs/EVAL.md)。
 
-- [内部团队知识库 A/B 两阶段（当前）](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)
-- [AI 友好设计（作品集版，部分目标已被取代）](docs/specs/2026-12-08-ai-friendly-design.md)
-- [ADR 0001–0007](docs/adr/)
-- [评测指南](docs/EVAL.md) / [运行手册](docs/RUNBOOK.md)
+| 数据集 | 模式 | Recall@5 | MRR@10 | nDCG@10 | 硬干扰 Top1 | P95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| policy（22+1 题） | bm25 | 89.5% | 0.768 | 0.800 | 0.0% | 5 ms |
+| policy | vector | 89.5% | 0.833 | 0.849 | 25.0% | 340 ms |
+| policy | hybrid | 94.7% | 0.818 | 0.850 | 0.0% | 291 ms |
+| policy | hybrid-rerank | 94.7% | 0.868 | 0.889 | 25.0% | 545 ms |
+| tech（26 题） | bm25 | 90.0% | 0.712 | 0.782 | 16.7% | 5 ms |
+| tech | vector | 100% | 0.807 | 0.853 | 0.0% | 249 ms |
+| tech | hybrid | 100% | 0.817 | 0.864 | 33.3% | 232 ms |
+| tech | hybrid-rerank | 100% | 0.883 | 0.913 | 16.7% | 548 ms |
+
+两个结论：小语料上 Recall 会饱和，区分度在 MRR / nDCG；rerank 提升排序，但会把
+“看起来相关”的硬干扰排到前面，所以“库里没有”必须由下游 grader / 拒答处理，不能只
+靠检索。当前还有一个未闭环的 canary 失败样例，记录在 `EVAL.md` §7。
 
 ## 架构
 
 ```mermaid
 flowchart LR
-  U[浏览器] --> C[client<br/>React + Vite]
-  C -->|/api| S[server<br/>NestJS]
+  U[浏览器] --> C[Web<br/>React + Vite]
+  C -->|/api| S[API<br/>NestJS]
   S --> PG[(PostgreSQL<br/>用户 / 文档元数据)]
   S --> MG[(MongoDB<br/>文档正文)]
   S --> RD[(Redis<br/>会话缓存)]
@@ -108,6 +126,7 @@ knowledge-hub/
 │   │   ├── auth/              # JWT、角色/权限守卫
 │   │   ├── user/              # 用户、角色、权限
 │   │   ├── team/              # 团队与成员
+│   │   ├── library/           # 知识库、库级可见性
 │   │   ├── document/          # 文档生命周期、审核、解析
 │   │   ├── search/            # 文档级关键词检索
 │   │   ├── mq/                # RabbitMQ 拓扑与消费者
@@ -117,7 +136,7 @@ knowledge-hub/
 │   │   ├── storage/           # RustFS
 │   │   ├── redis/
 │   │   └── observability/
-│   ├── init-scripts/          # PostgreSQL / MongoDB 初始化
+│   ├── init-scripts/          # PostgreSQL 三份 SQL / MongoDB 初始化
 │   ├── elasticsearch/         # 带 IK 分词的 ES 镜像
 │   └── docker-compose.yml     # 本地基础设施
 ├── apps/web/                    # React 管理台
@@ -135,7 +154,7 @@ knowledge-hub/
 
 ### 环境要求
 
-- Node.js 24
+- Node.js 22+（本机用 24）
 - pnpm 12+
 - Docker Compose v2
 - 建议 4 核 8 GiB 以上（Elasticsearch、Neo4j、MongoDB、RabbitMQ 同时运行）
@@ -217,16 +236,19 @@ pnpm check:compose
 | `reviewer` | 审核员          | 文档审核       |
 | `user`     | 普通用户        | 文档与检索     |
 
-## 演示流程
+## 5 分钟演示路径
 
-建议按下面的顺序演示，覆盖核心链路：
+前置：本地栈已启动（`pnpm infra:up` + `pnpm dev:api` + `pnpm dev:web`），模型 Key
+已配置；`99-dev-seed.sql` 已创建本地演示账号。
 
-1. 用 `user` 登录，创建文档并上传一个 PDF，查看 MinerU 解析出的 Markdown 与图片
-2. 提交审核，切换到 `reviewer` 或 `admin` 审核通过
-3. 文档进入已发布状态，等待发布管线完成分块、向量索引与图谱抽取
-4. 在搜索页执行关键词检索，确认只返回当前用户可见的文档
-5. 在问答页提问，观察 `retrieve_knowledge` / `retrieve_graph` 的评估、改写与引用来源
-6. 打开图谱页，查看实体与关系
+1. 用 `user` 登录，创建一个文档并上传 PDF / Markdown，确认解析结果。
+2. 提交审核，切到 `reviewer` / `admin` 通过；文档进入已发布，等待索引完成。
+3. 在搜索页搜标题，确认只返回当前用户可见的库。
+4. 在问答页问一个文档内问题，点开引用；再问一个库里没有的问题，确认拒答。
+5. 对回答点踩并填写原因；管理员在 `/admin/feedback` 处理并提升为评测用例。
+6. 打开 `/admin/observability` 看健康、队列、索引别名和 trace；管理员可再看图谱页。
+
+预期：6 步都能完成；引用能回到文档；拒答不编造；反馈和用例持久化；观测页有数据。
 
 ## 必要配置
 
@@ -252,7 +274,7 @@ pnpm check:compose
 | -------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
 | 文档状态与流转 | [document-status.ts](apps/api/src/document/document-status.ts)                 | 状态定义、可发布 / 可编辑 / 可归档规则  |
 | 审核流程       | [document-review.service.ts](apps/api/src/document/document-review.service.ts) | 提交审核、通过、驳回、索引清理          |
-| 可见性规则     | [document-access.ts](apps/api/src/document/document-access.ts)                 | 公开 ∪ 团队 ∪ 本人；ES / Neo4j 过滤条件 |
+| 可见性规则     | [library-visibility.ts](apps/api/src/library/library-visibility.ts)            | 库可见性 + 作者只读例外；ES `library_id` 过滤 |
 | MQ 拓扑        | [mq.constants.ts](apps/api/src/mq/mq.constants.ts)                             | 3 个交换机、队列与路由键                |
 | 发布管线消费者 | [document-pipeline.consumer.ts](apps/api/src/mq/document-pipeline.consumer.ts) | RAG / Search / KG 三路消费              |
 | 向量索引       | [vector-index.service.ts](apps/api/src/pipeline/vector-index.service.ts)       | `kh_chunk` 建索引、写入、kNN            |
@@ -261,27 +283,49 @@ pnpm check:compose
 | 鉴权守卫       | [auth/](apps/api/src/auth/)                                                    | JWT → 角色 → 权限码                     |
 | 前端请求层     | [client.ts](apps/web/src/api/client.ts)                                        | baseURL、token 刷新、错误处理           |
 
-## 已知限制
+## 真实限制
 
 这些是当前实现的真实边界，后续可以逐项补强：
 
-- **没有版本化数据库迁移**：TypeORM `synchronize: false`，仅靠 `init-scripts` 建表；表结构变更需要手工迁移
-- **MQ 没有重试与死信队列**：消费失败时 `nack` 不重回队列，索引任务会丢失
-- **权限计算没有缓存**：每次鉴权会查询用户角色与权限，QPS 高时会成为瓶颈
-- **refresh token 不可撤销**：无状态签发，改密或封禁后旧 token 在有效期内仍可用
-- **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`
-- **评测 baseline 已更新**：`eval:rag` / `eval:retrieval` / `eval:ci` 已接入；生成新 baseline 前先跑 `eval:clean -- --apply`，避免 BOT 数据成为干扰项
-- **新模块未全部接完**：library / observability 已注册；telemetry / social 等仍可能没有对应表
-- **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现
-- **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用
-- **单机基础设施**：本地 compose 为单节点，不具备生产级高可用
+- **单机基础设施**：本地 compose 是单节点；索引重建锁是单实例内存锁，多实例要换 Redis 分布式锁，重建窗口内的新写入需要补索引。
+- **refresh token 不可撤销**：无状态签发，改密 / 封禁后旧 token 在有效期内仍可用。
+- **权限计算没有缓存**：每次鉴权会多次查询角色与权限；QPS 高时先加缓存。
+- **评测样本仍偏小**：policy 22 题 + tech 26 题 + 1 条反馈用例；绝对值看趋势，扩到 50–100 题前不要用单点提升证明优化有效。
+- **rerank 延迟**：P95 约 545 ms，是排序质量的代价；演示时要说明。
+- **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`。
+- **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用。
+- **部分前端页面缺少后端接口**：收藏、通知、分享、分类、广播等页面尚未配套服务端实现。
+- **本地演示配置不是生产配置**：公开注册默认开启、CORS 宽松、演示账号密码为 `123456`；不要直接公网部署。批次 7 的安全 / 运维硬化尚未实施。
+
+## 贡献边界
+
+本项目在开源知识库项目基础上做二次开发。上游提供基础的知识库 / 文档 / 检索 / 问答
+框架；本仓库的增量工作集中在：
+
+- **库级可见性**：知识库成为唯一可见性边界，文档继承库可见性；ES / Neo4j 查询层统一过滤。
+- **反馈闭环**：点赞 / 点踩 → 管理端处理 → 提升为版本化评测用例 → `eval:ci` 回归。
+- **评测体系**：BM25 / 向量 / RRF / rerank 四模式消融、硬干扰、断言级忠实度、baseline + 门禁。
+- **工程可靠性**：ES 版本索引 + 别名、MQ 幂等 / 重试 / DLQ、TypeORM migration、单机 Docker。
+- **工程接缝**：monorepo、OpenAPI 生成类型、五层测试、CI、500 行门禁。
+
+具体决策见 `docs/specs/` 与 `docs/adr/`；提交历史保留了从阶段 A 到阶段 B 的迭代过程。
 
 ## 安全说明
 
-- `apps/api/docker-compose.yml` 是本地开发配置，包含管理界面和弱口令，**不要直接用于公网部署**
-- 公网演示前请修改预置账号密码、更换 `JWT_SECRET`，并关闭 PostgreSQL、MongoDB、Redis、RabbitMQ、Elasticsearch、Neo4j 的宿主机端口映射
-- `apps/api/test-files/` 为本地测试数据，已被 `.gitignore` 排除，不会进入仓库
-- `.env` 已被 `.gitignore` 忽略，请勿提交任何真实密钥
+- `apps/api/docker-compose.yml` 是本地开发配置，包含管理界面和弱口令，**不要直接用于公网部署**。
+- 演示账号来自 `99-dev-seed.sql`，只在本地 Docker 首次启动执行；新环境走 migration 不会创建。
+- 公网演示前请修改演示账号密码、更换 `JWT_SECRET`，并关闭 PostgreSQL、MongoDB、Redis、RabbitMQ、Elasticsearch、Neo4j 的宿主机端口映射。
+- 当前公开注册、CORS、Swagger 仍是开发配置；公网部署前先做批次 7 的安全 / 运维硬化。
+- `apps/api/test-files/` 为本地测试数据，已被 `.gitignore` 排除，不会进入仓库。
+- `.env` 已被 `.gitignore` 忽略，请勿提交任何真实密钥。
+
+## 文档
+
+- [当前设计 spec](docs/specs/2026-12-07-internal-kb-ai-friendly-v2.md)
+- [面试就绪冲刺 spec](docs/specs/2026-12-09-interview-readiness.md)
+- [ADR 0001–0007](docs/adr/)
+- [评测指南](docs/EVAL.md) / [运行手册](docs/RUNBOOK.md)
+- [面试版 walkthrough](docs/project-walkthrough.md)
 
 ## 说明
 

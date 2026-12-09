@@ -21,7 +21,7 @@
 
 ### 2.1 环境要求
 
-- Node.js 22
+- Node.js 22+
 - pnpm 9+
 - Docker Compose v2
 - 建议 4 核 8 GiB 以上（ES / Neo4j / MongoDB / RabbitMQ 同时跑）

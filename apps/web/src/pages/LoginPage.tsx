@@ -20,7 +20,6 @@ export default function LoginPage() {
         </div>
         <Form
           layout="vertical"
-          initialValues={{ username: 'user', password: '123456' }}
           onFinish={async (values: { username: string; password: string }) => {
             setLoading(true)
             try {

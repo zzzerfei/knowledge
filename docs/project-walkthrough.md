@@ -298,7 +298,7 @@ flowchart LR
 - `kh_ai_call_log`：每次模型调用记录场景、模型、prompt/completion token、耗时、成败。只存计数，不落 prompt 与正文。
 - token 通过 LangChain 回调的 `LlmUsageHandler` 拿 `llmOutput.tokenUsage`；拿不到的场景记 0，页面标注为「已上报 token」。
 - `GET /admin/observability/overview` 聚合四类数据：PG 文档状态分布、ES 别名 `kh_chunk` / `kh_document` 的 count 与**已发布 ID 差集**、Neo4j 节点/关系数、RabbitMQ 队列积压（优先 management API，失败退回 `checkQueue`）；索引卡片还展示当前 / 上一版版本索引和回滚入口。
-- **单轮问答闭环**：一次问答生成一个 `traceId`（AsyncLocalStorage 贯穿检索、评估、改写、生成），阶段耗时写 `kh_chat_trace_span`，模型调用写 `kh_ai_call_log`；回答落库时把 `traceId` 与结构化摘要 `meta`（意图、是否切题、每轮检索词与命中数、改写次数、引用数与越界引用数、token）写进 `kh_ai_message`。`GET /admin/observability/last-trace` 与 `/trace/:traceId` 用 traceId 把「问题 → 回答 → 查了什么 → 慢在哪」串成一条，并给出单轮诊断：质量结论、具体问题、优化建议、是否需要处理（规则在 `diagnoseTurn` 纯函数里）。
+- **单轮问答闭环**：一次问答生成一个 `traceId`（AsyncLocalStorage 贯穿检索、评估、改写、生成）；设计上阶段耗时写 `kh_chat_trace_span`、模型调用写 `kh_ai_call_log`，但当前 `telemetry` 模块未注册，span / token 还没有写入方。回答落库时把 `traceId` 与结构化摘要 `meta`（意图、是否切题、每轮检索词与命中数、改写次数、引用数与越界引用数、token）写进 `kh_ai_message`。`GET /admin/observability/last-trace` 与 `/trace/:traceId` 用 traceId 把「问题 → 回答」串起来；完整「查了什么 → 慢在哪」要等 telemetry 接线。
 - **质量聚合**：`/quality?days=7` 统计命中率、拒答率、改写触发率、引用异常率（回答标注了不存在的资料编号）、点踩率、单次调用 token 与 P95 延迟，并用规则层给出结论；`/gaps?days=7` 把「检索不切题的问题」按频次聚成无命中清单，按「0 命中 / 不切题 / 拒答」分类并给出对应建议，每条可点开该轮完整链路。
 - **回答反馈**：`kh_ai_feedback` 按 `(message_id, user_id)` 唯一，支持点赞/点踩（点踩带原因）与取消；问答页按钮状态来自该表，管理端统计点踩率并展示最近点踩。
 - 每个数据源独立容错：ES 挂了只让对应卡片显示「—」，不会整页 500。

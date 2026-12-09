@@ -251,6 +251,9 @@ pnpm check:compose
 
 预期：6 步都能完成；引用能回到文档；拒答不编造；反馈和用例持久化；观测页有数据。
 
+关键页面截图见 [docs/assets](docs/assets/)：登录、首页、知识库、文档、检索、真实问答引用、
+反馈处理。
+
 ## 必要配置
 
 `.env` 中以下 Key 不配会直接影响功能，建议至少配置前两项：
@@ -296,6 +299,7 @@ pnpm check:compose
 - **前端存量类型仍手写**：`types.ts` 尚未全量迁到 OpenAPI 生成类型；新增 / 修改接口优先用 `packages/shared`。
 - **外部解析依赖**：PDF / Office / 图片解析依赖 MinerU，未配置 Token 时不可用。
 - **未接完的模块已隐藏**：收藏 / 通知 / 分享 / 分类 / 广播 / 版本的后端模块仍未注册到 `AppModule`，但对应前端路由已移除，不在演示路径。
+- **trace span 未落库**：`telemetry` 模块未注册，`trace_id` 能串消息 / 反馈，但 `kh_chat_trace_span` 没有写入方；观测页的“单轮问答明细”暂时只有消息级摘要，没有完整 span。
 - **BOT 不是真实 RAG**：10 条 BOT 跑真实 API / DB / 搜索 / 反馈链路，但问答回答由 fixture 落库，不调真实模型；真实模型只在 `eval:rag` / `eval:ci`。
 - **覆盖率不是全平台**：单测行覆盖 9.57%，集中在库可见性、反馈、MQ、alias、健康检查等接缝；CI 不跑 BOT / eval / migration:test。
 - **单机 Docker 按 fresh volume 设计**：已有 volume 先跑 `pnpm --dir apps/api migration:run`；容器本身不执行 migration。

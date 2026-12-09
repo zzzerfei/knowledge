@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Empty, Form, Input, Select, Spin, message } from 'antd'
-import { categoryApi, documentApi, libraryApi } from '../api'
+import { documentApi, libraryApi } from '../api'
 import { ApiError } from '../api/client'
 import type { DocumentItem, LibraryItem } from '../types'
 import { useAuth } from '../auth'
-import { canWriteDocument, flattenCategories } from '../utils'
+import { canWriteDocument } from '../utils'
 
 export default function DocumentEditPage() {
   const { id } = useParams()
@@ -16,7 +16,6 @@ export default function DocumentEditPage() {
   const [loading, setLoading] = useState(!isNew)
   const [forbidden, setForbidden] = useState(false)
   const [libraries, setLibraries] = useState<LibraryItem[]>([])
-  const [categories, setCategories] = useState<{ value: string; label: string }[]>([])
   const [doc, setDoc] = useState<DocumentItem | null>(null)
 
   useEffect(() => {
@@ -24,12 +23,6 @@ export default function DocumentEditPage() {
       .list()
       .then(setLibraries)
       .catch(() => setLibraries([]))
-    categoryApi
-      .tree()
-      .then((tree) =>
-        setCategories(flattenCategories(tree).map((item) => ({ value: item.id, label: item.label }))),
-      )
-      .catch(() => setCategories([]))
   }, [])
 
   useEffect(() => {
@@ -47,7 +40,6 @@ export default function DocumentEditPage() {
           title: next.title,
           summary: next.summary,
           tags: next.tags,
-          categoryId: next.categoryId || undefined,
           libraryId: next.libraryId || undefined,
           content: next.content,
         })
@@ -106,7 +98,6 @@ export default function DocumentEditPage() {
           title: string
           summary?: string
           tags?: string
-          categoryId?: string
           libraryId?: string
           content: string
         }) => {
@@ -116,7 +107,6 @@ export default function DocumentEditPage() {
               content: values.content,
               summary: values.summary || undefined,
               tags: values.tags || undefined,
-              categoryId: values.categoryId || null,
               libraryId: values.libraryId || undefined,
             }
             if (isNew) {
@@ -144,9 +134,6 @@ export default function DocumentEditPage() {
         </Form.Item>
         <Form.Item name="tags" label="标签">
           <Input placeholder="逗号分隔，如 SOP,发布" />
-        </Form.Item>
-        <Form.Item name="categoryId" label="分类">
-          <Select allowClear placeholder="选择分类" options={categories} />
         </Form.Item>
         <Form.Item
           name="libraryId"

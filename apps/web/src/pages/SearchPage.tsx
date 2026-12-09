@@ -6,17 +6,15 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { Button, Empty, Input, Pagination, Select, Space, Tag, message } from 'antd'
-import { categoryApi, libraryApi, searchApi } from '../api'
+import { libraryApi, searchApi } from '../api'
 import { ApiError } from '../api/client'
 import type { LibraryItem, SearchHit } from '../types'
-import { DOC_STATUS, flattenCategories, formatTime, safeHighlight } from '../utils'
+import { DOC_STATUS, formatTime, safeHighlight } from '../utils'
 import { FileTypeIcon } from '../components/FileTypeIcon'
 
 export default function SearchPage() {
   const navigate = useNavigate()
   const [keyword, setKeyword] = useState('')
-  const [categoryId, setCategoryId] = useState<string>()
-  const [categories, setCategories] = useState<{ value: string; label: string }[]>([])
   const [libraryId, setLibraryId] = useState<string>()
   const [libraries, setLibraries] = useState<LibraryItem[]>([])
   const [status, setStatus] = useState<number | undefined>()
@@ -28,12 +26,6 @@ export default function SearchPage() {
   const [elapsed, setElapsed] = useState<number | null>(null)
 
   useEffect(() => {
-    categoryApi
-      .tree()
-      .then((tree) =>
-        setCategories(flattenCategories(tree).map((item) => ({ value: item.id, label: item.label }))),
-      )
-      .catch(() => undefined)
     libraryApi
       .list()
       .then(setLibraries)
@@ -53,7 +45,6 @@ export default function SearchPage() {
         keyword: q,
         page: nextPage,
         pageSize,
-        categoryId: categoryId || undefined,
         libraryId: libraryId || undefined,
       })
       const filtered = status === undefined ? res.items : res.items.filter((x) => x.status === status)
@@ -90,14 +81,6 @@ export default function SearchPage() {
       <div className="kh-filters">
         <Select
           allowClear
-          style={{ width: 180 }}
-          placeholder="分类"
-          value={categoryId}
-          onChange={setCategoryId}
-          options={categories}
-        />
-        <Select
-          allowClear
           style={{ width: 200 }}
           placeholder="知识库"
           value={libraryId}
@@ -122,7 +105,6 @@ export default function SearchPage() {
         />
         <Button
           onClick={() => {
-            setCategoryId(undefined)
             setLibraryId(undefined)
             setStatus(undefined)
           }}

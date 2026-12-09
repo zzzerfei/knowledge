@@ -112,8 +112,9 @@ policy 扩到 50–100 题，覆盖：
 | `citation_support` | 引用是否真的支撑对应断言 |
 | `refusal_quality` | 库空时是否明确承认没有且不编造 |
 
-> 注：baseline 里有 `citation_coverage` / `citation_support` / `groundedness_contradicted`，
-> 但当前 `evaluators.ts` 的导出列表未包含它们。Phase 1 要核对实现，避免“有分数没代码”。
+> 注：当前 `evaluators.ts` 只导出 groundedness 等指标，没有 `citation_coverage` /
+> `citation_support`。不要在 walkthrough 或简历里声称已输出这两个指标；要补就补评估器，
+> 不要只写文档。
 
 ### 3.3 端到端 / 线上
 

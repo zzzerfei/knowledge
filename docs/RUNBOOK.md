@@ -300,7 +300,7 @@ git log --oneline -5
 git revert <sha>
 ```
 
-不要 `git reset --hard` 掉未提交的 163 个文件；先确认哪些是待接完的资产。
+工作区应保持干净；`git status` 有未提交文件时先确认归属，不要 `git reset --hard` 掉未提交的改动。
 
 ### 10.2 数据库
 

@@ -92,8 +92,9 @@ pnpm eval:ci
 ## 硬约束
 
 - **不重写 UI、不换栈**：AI 友好是加接缝，不是把 React/AntD 换成模板前端。
-- **新表/新字段走 migration**：不要依赖 TypeORM `synchronize`；`init.sql` 与 migration
-  必须同步，保持新环境两条路结构一致。
+- **新表/新字段走 migration**：不要依赖 TypeORM `synchronize`；`01-schema.sql`（DDL）/
+  `02-bootstrap.sql`（参考数据）与 migration 必须同步，保持新环境两条路结构一致；
+  `99-dev-seed.sql` 只放本地演示数据，不执行于 migration。
 - **ES 读写只走别名** `kh_chunk` / `kh_document`；重建写新版本并原子切别名，不要写死索引名。
 - **MQ 消息带 `messageId`，消费保持幂等**；失败走统一重试 / DLQ，不要自己 nack 丢弃。
 - **services 不 import HTTP 类型**；controllers 不写 SQL；repository 不返回数据库行。

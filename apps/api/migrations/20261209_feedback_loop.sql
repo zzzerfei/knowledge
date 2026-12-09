@@ -1,5 +1,5 @@
 -- 阶段 A 批次 2：反馈闭环
--- 幂等：可重复执行；init.sql 已同步结构，供全新环境使用
+-- 幂等：可重复执行；01-schema.sql 已同步结构，供全新环境使用
 
 -- 1. 反馈处理状态与评测用例引用
 ALTER TABLE kh_ai_feedback ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'open';

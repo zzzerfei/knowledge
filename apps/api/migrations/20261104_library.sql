@@ -1,5 +1,5 @@
 -- 知识库（Library）：检索权限边界 + 切分/检索配置载体
--- 幂等：可重复执行；init.sql 中已同步同样结构，供全新环境使用
+-- 幂等：可重复执行；01-schema.sql 中已同步同样结构，供全新环境使用
 
 CREATE TABLE IF NOT EXISTS kh_library (
     id BIGINT PRIMARY KEY,

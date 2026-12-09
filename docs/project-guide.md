@@ -174,8 +174,10 @@ MQ 消息带 `messageId`；消费者用 Redis 幂等，失败指数退避重试 
   新版本，需要重建后补索引。
 - MQ 已有 `messageId` 幂等、3 次重试和 DLQ；重放用 `dlq:replay`。DLQ 是显式投递，
   没配 broker DLX；发布时 MQ 不可用仍靠重建脚本补偿。
-- migration 基线执行当前 `init.sql`（含本地预置账号）；新表 / 字段要同时改 `init.sql`
-  和新增 migration。回滚基线会清空业务表，只在空库 / 测试库执行。
+- migration 基线执行 `01-schema.sql` + `02-bootstrap.sql`，不执行 `99-dev-seed.sql`；
+  新环境没有 demo 账号。新表 / 字段要同时改 `01-schema.sql`（DDL）/ `02-bootstrap.sql`
+  （参考数据）和新增 migration；`99-dev-seed.sql` 只放本地演示数据。回滚基线会清空
+  业务表，只在空库 / 测试库执行。
 - 权限计算无缓存；每次鉴权多次查询。
 - refresh token 无状态，改密/封禁后旧 token 仍有效。
 - 前端 `types.ts` 仍是手写存量；新增 / 修改接口优先用 `@knowledge-hub/shared` 生成类型。

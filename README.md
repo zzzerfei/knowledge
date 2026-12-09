@@ -205,9 +205,11 @@ pnpm check:compose
 # 真实栈页面：pnpm test:e2e:bot（需要基础设施 + API + Web）
 ```
 
-### 预置账号
+### 本地演示账号
 
-`init-scripts/postgresql/init.sql` 初始化了三个账号，密码均为 `123456`：
+`init-scripts/postgresql/99-dev-seed.sql` 只在本地 Docker 首次启动时执行，创建三个
+演示账号，密码均为 `123456`；新环境走 `migration:run` 时只执行 `01-schema.sql` +
+`02-bootstrap.sql`，不会创建这些账号：
 
 | 账号       | 角色            | 用途           |
 | ---------- | --------------- | -------------- |

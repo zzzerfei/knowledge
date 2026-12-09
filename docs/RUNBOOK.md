@@ -10,7 +10,7 @@
 | 本地基础设施 | `docker compose up -d` 可用 | 保留 |
 | 应用 Docker | `pnpm docker:up` 起 API + Web + 基础设施；Web :8080 | 服务器部署 / HTTPS |
 | 健康检查 | `GET /health` + `GET /ready`（PG / ES / Redis 关键依赖） | 保留 |
-| 数据库迁移 | `init-scripts` 建表 + TypeORM `migration:run/revert/show`；`synchronize: false` | 保留 |
+| 数据库迁移 | `init-scripts` 三层（schema / bootstrap / dev seed）+ TypeORM `migration:run/revert/show`；`synchronize: false` | 保留 |
 | 索引重建 | 别名 `kh_chunk` / `kh_document` + 版本索引；库重建切别名可回滚 | 补多实例锁 / 在线双写 |
 | MQ 重试 / DLQ | `messageId` 幂等 + 3 次重试 + `*.dlq` + `dlq:replay` | 多实例消费 / 监控告警 |
 | 检索评测 | `eval:rag` / `eval:retrieval` / `eval:ci` 可用；baseline 已更新到 `548fa74` | 扩题 / 持续回归 |
@@ -90,15 +90,17 @@ pnpm docker:up
 compose 内的 `postgres` / `mongodb` / `redis` / `rabbitmq` / `es` / `rustfs`。
 `RUSTFS_PUBLIC_URL` 仍是宿主机地址，浏览器上传/预览要能访问 `localhost:9100`。
 
-### 2.6 预置账号
+### 2.6 本地演示账号
 
-`apps/api/init-scripts/postgresql/init.sql`：
+`apps/api/init-scripts/postgresql/99-dev-seed.sql`（仅本地 Docker 首次启动执行）：
 
 | 账号 | 密码 | 角色 |
 | --- | --- | --- |
 | `admin` | `123456` | 管理员 + 审核员 |
 | `reviewer` | `123456` | 审核员 |
 | `user` | `123456` | 普通用户 |
+
+新环境走 `migration:run` 时只执行 `01-schema.sql` + `02-bootstrap.sql`，不会创建这些账号。
 
 ## 3. 停止与重置
 
@@ -114,8 +116,10 @@ docker compose down -v       # 危险：删除所有卷和本地数据
 
 ### 4.1 两个入口
 
-- 全新环境：Docker 首次启动会执行 `apps/api/init-scripts/postgresql/init.sql`；
-  也可以只跑 `migration:run`，基线 migration 会执行同一份幂等 SQL。
+- 全新环境：Docker 首次启动会按文件名顺序执行
+  `apps/api/init-scripts/postgresql/` 下的 `01-schema.sql`、`02-bootstrap.sql`、
+  `99-dev-seed.sql`；也可以只跑 `migration:run`，基线 migration 只执行
+  `01-schema.sql` + `02-bootstrap.sql`，不创建 demo 账号。
 - 旧环境升级：`migration:run`；存量 5 个 SQL migration 已纳入流程。
 - `synchronize: false`，应用启动不会自动改表。
 
@@ -129,11 +133,13 @@ pnpm --dir apps/api migration:test    # 临时空库跑 run / revert / 重跑，
 ```
 
 `migration:test` 会创建 `kh_migration_test` 临时库，验证空库 6 个 migration、19 张业务表、
-全部 revert 后重跑，最后删库。
+新库 `kh_user` 为空、3 个角色 / 19 个权限 / 1 个默认知识库，全部 revert 后重跑，最后删库。
 
 ### 4.3 规则
 
-- 新表 / 新字段一律新增 migration，同时更新 `init.sql`，保持两边结构一致。
+- 新表 / 新字段一律新增 migration，同时更新 `01-schema.sql`（DDL）和必要的
+  `02-bootstrap.sql`（参考数据），保持两边结构一致；`99-dev-seed.sql` 只放本地演示
+  数据，不放进 migration。
 - 迁移顺序：expand（加字段 / 表）→ 回填 → contract（删旧字段）。
 - `migration:revert` 到基线会清空全部业务表；只在空库 / 测试库执行，生产必须先备份。
 - 不要在有写入时直接 revert。

@@ -91,8 +91,24 @@ async function main() {
     assert.deepEqual(
       tables,
       [...EXPECTED_TABLES].sort(),
-      'migration 后的表与 init.sql 应一致',
+      'migration 后的表与 schema 应一致',
     );
+
+    const counts = (await dataSource.query(
+      `SELECT (SELECT count(*) FROM kh_user)::int AS users,
+              (SELECT count(*) FROM kh_role)::int AS roles,
+              (SELECT count(*) FROM kh_permission)::int AS permissions,
+              (SELECT count(*) FROM kh_library)::int AS libraries`,
+    )) as Array<{
+      users: number;
+      roles: number;
+      permissions: number;
+      libraries: number;
+    }>;
+    assert.equal(counts[0].users, 0, '新库不应有 demo 用户');
+    assert.equal(counts[0].roles, 3, 'bootstrap 角色应为 3 个');
+    assert.equal(counts[0].permissions, 19, 'bootstrap 权限应为 19 个');
+    assert.equal(counts[0].libraries, 1, 'bootstrap 默认知识库应为 1 个');
 
     for (let i = 0; i < applied.length; i += 1) {
       await dataSource.undoLastMigration();

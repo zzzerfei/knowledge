@@ -62,7 +62,7 @@ knowledge-hub/
 │   ├── ai/                    # 检索、问答、记忆、评测
 │   ├── mq/ storage/ redis/ graph/ search/ observability/
 │   └── common/                # 雪花 ID、常量
-├── init-scripts/postgresql/init.sql   # 建表 + 预置数据（幂等）
+├── init-scripts/postgresql/          # 01-schema / 02-bootstrap / 99-dev-seed
 ├── scripts/seed-documents.mjs         # 23 篇演示文档
 └── scripts/reindex.ts                 # 重建索引（rag/search/kg）
 ```
@@ -444,7 +444,7 @@ flowchart LR
 - 索引消费失败无重试 / 死信队列，只能靠重建脚本补偿。
 - 权限计算没有缓存，每个鉴权请求有多次查询。
 - 刷新令牌无状态，改密或封禁后无法主动失效。
-- 只有 `init.sql`，没有迁移脚本；表结构变更靠手工 SQL。
+- 新环境走 migration 不会创建 demo 账号；本地 Docker 首次启动才会执行 `99-dev-seed.sql`。
 - 制度语料 23 篇偏小，Recall@5 饱和；扩到 100 篇后技术题库才有区分度，但绝对规模仍不足以代表真实库。
 - 忠实度与要点覆盖由 LLM 判分，绝对值只能看趋势；9 条端到端里只有 3 条含制度性断言，一题翻转均值就动 0.3。
 - 联网搜索依赖外部 Key，未配置时该工具不可用。
@@ -459,7 +459,9 @@ flowchart LR
 docker compose up -d          # PG / Mongo / Redis / RabbitMQ / ES / Neo4j / RustFS
 
 # 2. 建表与预置数据
-psql -h localhost -U user -d knowledge_hub -f apps/api/init-scripts/postgresql/init.sql
+for f in apps/api/init-scripts/postgresql/*.sql; do
+  psql -h localhost -U user -d knowledge_hub -f "$f"
+done
 
 # 3. 后端
 cd apps/api && pnpm install && pnpm start:dev     # http://localhost:3000
@@ -481,7 +483,7 @@ pnpm eval:ci                 # 回归门禁（检索）
 pnpm eval:ci -- --suite=all  # 回归门禁（检索 + 端到端）
 ```
 
-测试账号：`admin / reviewer / user`，密码均为 `123456`。
+测试账号：`admin / reviewer / user`，密码均为 `123456`（由 `99-dev-seed.sql` 创建，仅本地开发）。
 
 ---
 

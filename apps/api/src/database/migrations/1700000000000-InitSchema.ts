@@ -1,5 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { readInitSql } from '../migration-sql';
+import { readInitSchemaSql } from '../migration-sql';
 
 const DROP_ALL = `
 DROP TABLE IF EXISTS
@@ -26,14 +26,14 @@ CASCADE;
 `;
 
 /**
- * 基线：新环境直接执行 init.sql 建全量结构。
- * init.sql 本身幂等，旧环境重复执行不会改数据。
+ * 基线：新环境执行 schema + bootstrap 参考数据。
+ * 不执行 dev seed，因此不会自动出现 admin / reviewer / user 测试账号。
  */
 export class InitSchema1700000000000 implements MigrationInterface {
   name = 'InitSchema1700000000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(readInitSql());
+    await queryRunner.query(readInitSchemaSql());
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

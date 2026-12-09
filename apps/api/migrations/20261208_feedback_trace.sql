@@ -1,5 +1,5 @@
 -- 回答反馈 + trace_id：把点踩原因关联到具体一轮问答
--- 幂等：可重复执行；init.sql 已同步结构，供全新环境使用
+-- 幂等：可重复执行；01-schema.sql 已同步结构，供全新环境使用
 
 ALTER TABLE kh_ai_message ADD COLUMN IF NOT EXISTS trace_id VARCHAR(64);
 CREATE INDEX IF NOT EXISTS idx_kh_ai_message_trace_id

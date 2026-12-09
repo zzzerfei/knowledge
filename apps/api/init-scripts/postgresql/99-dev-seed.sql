@@ -1,0 +1,26 @@
+-- 仅本地开发 / BOT：测试账号与团队；生产环境不要执行
+
+-- 测试账号（密码均为 123456，bcrypt）
+INSERT INTO kh_user (id, username, password, email, real_name, status) VALUES
+    (1000000000000000001, 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', 'admin@company.com', '系统管理员', 1),
+    (1000000000000000002, 'reviewer', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', 'reviewer@company.com', '审核员张三', 1),
+    (1000000000000000003, 'user', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', 'user@company.com', '普通用户李四', 1)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO kh_user_role (id, user_id, role_id) VALUES
+    (3000000000000000001, 1000000000000000001, 2000000000000000001),  -- admin → 管理员
+    (3000000000000000002, 1000000000000000001, 2000000000000000002),  -- admin → 审核员
+    (3000000000000000003, 1000000000000000002, 2000000000000000002),  -- reviewer → 审核员
+    (3000000000000000004, 1000000000000000003, 2000000000000000003)   -- user → 普通用户
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO kh_team (id, team_name, team_code, description, leader_id, parent_id, sort) VALUES
+    (8000000000000000001, '技术中心', 'TECH_CENTER', '研发与技术团队', 1000000000000000001, 0, 1),
+    (8000000000000000002, '后端开发组', 'BACKEND_TEAM', '后端开发', 1000000000000000001, 8000000000000000001, 1)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO kh_team_member (id, team_id, user_id, member_role) VALUES
+    (9000000000000000001, 8000000000000000001, 1000000000000000001, 'leader'),
+    (9000000000000000002, 8000000000000000002, 1000000000000000001, 'leader'),
+    (9000000000000000003, 8000000000000000002, 1000000000000000003, 'member')
+ON CONFLICT (id) DO NOTHING;

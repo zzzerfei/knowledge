@@ -1,5 +1,5 @@
 -- 阶段 A 批次 3：观测页所需的运行数据表
--- 幂等：可重复执行；init.sql 已同步结构，供全新环境使用
+-- 幂等：可重复执行；01-schema.sql 已同步结构，供全新环境使用
 
 ALTER TABLE kh_ai_message ADD COLUMN IF NOT EXISTS meta JSONB;
 ALTER TABLE kh_ai_message ALTER COLUMN trace_id TYPE VARCHAR(64);

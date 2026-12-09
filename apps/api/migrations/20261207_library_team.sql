@@ -1,5 +1,5 @@
 -- 库级可见性：一个库可关联多个团队
--- 幂等：可重复执行；init.sql 中已同步同样结构，供全新环境使用
+-- 幂等：可重复执行；01-schema.sql 中已同步同样结构，供全新环境使用
 
 CREATE TABLE IF NOT EXISTS kh_library_team (
     library_id BIGINT NOT NULL REFERENCES kh_library(id) ON DELETE CASCADE,

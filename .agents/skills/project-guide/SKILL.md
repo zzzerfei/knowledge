@@ -95,8 +95,8 @@ docs/                        # 设计 spec、ADR、EVAL、RUNBOOK、walkthrough
 - `service` 写业务规则；**不 import HTTP 类型**（Request/Response/状态码）。
 - `repository` 是唯一访问数据库的地方；不把数据库行直接丢给 controller。
 - DTO 用 class-validator；新接口补 Swagger。
-- 新表/新字段走 migration；不依赖 TypeORM `synchronize`。`init.sql` 与 migration
-  必须同步，新环境两条路建出的结构要一致。
+- 新表/新字段走 migration；不依赖 TypeORM `synchronize`。`01-schema.sql` /
+  `02-bootstrap.sql` 与 migration 必须同步；`99-dev-seed.sql` 只放本地演示数据。
 - ES 读写只走别名 `kh_chunk` / `kh_document`，实际版本是 `_vN`；重建写新版本，
   成功后原子切别名，失败保留旧版本。不要直接写固定索引名。
 - MQ 消息必须带 `messageId`；消费要保持幂等，失败会自动重试 3 次后进 `*.dlq`。
@@ -214,8 +214,8 @@ pnpm test:e2e:bot                    # Playwright BOT；需要本地基础设施
 - 前端存量 `types.ts` 仍手写；新增 / 修改接口优先用 `packages/shared` 生成类型。
 - MQ 已有 `messageId` 幂等、3 次重试和 DLQ；重放用 `dlq:replay`。DLQ 是显式投递，
   没配 broker DLX；发布时 MQ 不可用仍靠重建脚本补偿。
-- migration 基线执行当前 `init.sql`（含本地预置账号）；回滚基线会清空业务表，
-  只在空库 / 测试库执行。
+- migration 基线执行 `01-schema.sql` + `02-bootstrap.sql`，不执行 `99-dev-seed.sql`；
+  新环境没有 demo 账号；回滚基线会清空业务表，只在空库 / 测试库执行。
 - 重建锁是单实例内存锁；多实例要换 Redis 锁。重建窗口内的新写入不会进新版本。
 - `ai-stream.service.ts`（1080 行）、`graph-build.service.ts`（1162 行）等大文件。
 - BOT / 演示数据会污染检索评测；生成 baseline 前先跑 `eval:clean -- --apply`。

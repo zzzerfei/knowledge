@@ -26,7 +26,8 @@ pnpm install
 pnpm start:dev            # http://localhost:3000
 ```
 
-默认账号见 `init-scripts/postgresql/init.sql`：`admin` / `reviewer` / `user`，密码均为 `123456`。
+默认账号见 `init-scripts/postgresql/99-dev-seed.sql`：`admin` / `reviewer` / `user`，
+密码均为 `123456`；新环境走 migration 不会创建这些账号。
 
 ## 目录
 
